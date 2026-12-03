@@ -203,14 +203,16 @@ public class TransportadoraDAO {
         List<Object> parametros = new ArrayList<>();
 
         if (termo != null && !termo.trim().isEmpty()) {
-            // Busca flexível por Razão Social, Nome Fantasia ou CNPJ (removendo formatação)
-            sql.append(" AND (LOWER(razao_social) LIKE ? OR LOWER(nome_fantasia) LIKE ? OR REGEXP_REPLACE(cnpj, '[^0-9]', '', 'g') LIKE ?)");
-            String termoLike = "%" + termo.toLowerCase().trim() + "%";
-            String termoLimpo = "%" + termo.replaceAll("\\D", "") + "%";
-            
-            parametros.add(termoLike);
-            parametros.add(termoLike);
-            parametros.add(termoLimpo);
+            String[] palavras = termo.toLowerCase().trim().split("\\s+");
+            for (String palavra : palavras) {
+                sql.append(" AND (LOWER(razao_social) LIKE ? OR LOWER(nome_fantasia) LIKE ? OR REGEXP_REPLACE(cnpj, '[^0-9]', '', 'g') LIKE ?)");
+                String termoLike = "%" + palavra + "%";
+                String termoLimpo = "%" + palavra.replaceAll("\\D", "") + "%";
+                
+                parametros.add(termoLike);
+                parametros.add(termoLike);
+                parametros.add(termoLimpo);
+            }
         }
 
         if (status != null && !status.trim().isEmpty()) {
@@ -218,7 +220,6 @@ public class TransportadoraDAO {
             parametros.add(status);
         }
 
-        // Ordenação segura
         String coluna = "razao_social";
         if ("nome".equalsIgnoreCase(orderBy) || "razaoSocial".equalsIgnoreCase(orderBy)) {
             coluna = "razao_social";
@@ -226,10 +227,13 @@ public class TransportadoraDAO {
         String direcao = ("DESC".equalsIgnoreCase(orderDir)) ? "DESC" : "ASC";
         
         sql.append(" ORDER BY ").append(coluna).append(" ").append(direcao);
-        sql.append(" LIMIT ? OFFSET ?");
         
-        parametros.add(limite);
-        parametros.add(offset);
+        // Se o limite for zero ou negativo, podemos omitir o LIMIT para trazer todas
+        if (limite > 0) {
+            sql.append(" LIMIT ? OFFSET ?");
+            parametros.add(limite);
+            parametros.add(offset);
+        }
 
         try (Connection conn = Conexao.conectar();
              PreparedStatement ps = conn.prepareStatement(sql.toString())) {

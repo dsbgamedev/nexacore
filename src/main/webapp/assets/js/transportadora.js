@@ -1,6 +1,26 @@
 let listaEnderecos = [];
 
 // ==========================================================================
+// FUNÇÃO AUXILIAR PARA POPULAR OS SELECTS DE ENDEREÇOS DAS FILIAIS
+// ==========================================================================
+function atualizarOpcoesEnderecosFiliais() {
+    document.querySelectorAll('.filial-endereco-select').forEach(select => {
+        const valorAtual = select.value;
+        select.innerHTML = '<option value="" disabled selected>Selecione o endereço...</option>';
+        
+        listaEnderecos.forEach((end, idx) => {
+            const option = document.createElement('option');
+            option.value = idx; // Índice do array como referência temporária
+            option.textContent = `[${end.tipoNome}] ${end.logradouro}, ${end.numero} - ${end.cidade}/${end.uf}`;
+            select.appendChild(option);
+        });
+
+        if (valorAtual !== "" && select.querySelector(`option[value="${valorAtual}"]`)) {
+            select.value = valorAtual;
+        }
+    });
+}
+// ==========================================================================
 // INICIALIZAÇÃO DA PÁGINA (MODO EDIÇÃO / CADASTRO)
 // ==========================================================================
 document.addEventListener("DOMContentLoaded", function () {

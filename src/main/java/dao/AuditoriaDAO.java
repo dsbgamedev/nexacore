@@ -110,4 +110,51 @@ public class AuditoriaDAO {
         }
         return false;
     }
+    
+    public int contarComFiltros(String usuario, String modulo, String acao, String entidade, String dataInicio, String dataFim) {
+        StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM auditoria WHERE 1=1");
+        List<Object> parametros = new ArrayList<>();
+
+        if (usuario != null && !usuario.isEmpty()) {
+            sql.append(" AND usuario_nome ILIKE ?");
+            parametros.add("%" + usuario + "%");
+        }
+        if (modulo != null && !modulo.isEmpty()) {
+            sql.append(" AND modulo = ?");
+            parametros.add(modulo);
+        }
+        if (acao != null && !acao.isEmpty()) {
+            sql.append(" AND acao = ?");
+            parametros.add(acao);
+        }
+        if (entidade != null && !entidade.isEmpty()) {
+            sql.append(" AND entidade = ?");
+            parametros.add(entidade);
+        }
+        if (dataInicio != null && !dataInicio.isEmpty()) {
+            sql.append(" AND data_hora >= ?::timestamp");
+            parametros.add(dataInicio + " 00:00:00");
+        }
+        if (dataFim != null && !dataFim.isEmpty()) {
+            sql.append(" AND data_hora <= ?::timestamp");
+            parametros.add(dataFim + " 23:59:59");
+        }
+
+        try (Connection conn = Conexao.conectar();
+             PreparedStatement stmt = conn.prepareStatement(sql.toString())) {
+
+            for (int i = 0; i < parametros.size(); i++) {
+                stmt.setObject(i + 1, parametros.get(i));
+            }
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1);
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return 0;
+    }
 }

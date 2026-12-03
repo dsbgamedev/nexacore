@@ -266,7 +266,13 @@ public class GerenciarUsuariosServlet extends HttpServlet {
                 response.setStatus(500);
             }
         } else if ("edit".equals(action)) {
-            response.sendRedirect(request.getContextPath() + "/CadastrarUsuarioServlet?action=edit&id=" + request.getParameter("id"));
+            String idVal = request.getParameter("id");
+            String autorizadoVal = request.getParameter("autorizado");
+            String redirectUrl = request.getContextPath() + "/CadastrarUsuarioServlet?action=edit&id=" + idVal;
+            if ("true".equals(autorizadoVal)) {
+                redirectUrl += "&autorizado=true";
+            }
+            response.sendRedirect(redirectUrl);
         } else if ("new".equals(action)) {
             response.sendRedirect(request.getContextPath() + "/CadastrarUsuarioServlet");
         } else {

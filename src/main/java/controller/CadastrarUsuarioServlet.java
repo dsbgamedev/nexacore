@@ -61,10 +61,9 @@ public class CadastrarUsuarioServlet extends HttpServlet {
 		request.setCharacterEncoding("UTF-8");
 		response.setCharacterEncoding("UTF-8");
      
-		// Adicione esta validação no início para bloquear acessos negados via GET
-	    if (!validarPermissao(request, response)) {
-	        return;
-	    }
+		if (!validarPermissao(request, response)) {
+			return;
+		}
 		
 		HttpSession session = request.getSession(false);
 		Usuario usuarioLogado = null;
@@ -72,20 +71,17 @@ public class CadastrarUsuarioServlet extends HttpServlet {
 			usuarioLogado = (Usuario) session.getAttribute("usuarioLogado");
 		}
 
-		// 1. Verificação de Autenticação
 		if (usuarioLogado == null) {
 			response.sendRedirect(request.getContextPath() + "/login.jsp?message=session_expired");
 			return;
 		}
 
-		// Variáveis para o JSP
 		Usuario usuarioParaForm = new Usuario(); 
 		boolean isEditing = false;
 		boolean disablePerfilField = false;
 		boolean disableModuleCheckboxes = false;
 		List<ModuloDTO> todosModulosDisponiveis = new ArrayList<>();
 		List<String[]> todasUnidadesDisponiveis = new ArrayList<>(); 
-		
 
 		UsuarioDAO usuarioDAO = new UsuarioDAO();
 
@@ -95,126 +91,105 @@ public class CadastrarUsuarioServlet extends HttpServlet {
 		        todosModulosDisponiveis = new ArrayList<>();
 		    }
 		} catch (SQLException e) {
-		    System.err.println("Erro SQL ao listar módulos com ID no CadastrarUsuarioServlet (GET): " + e.getMessage());
+		    System.err.println("Erro SQL ao listar módulos: " + e.getMessage());
 		}
 	
 		try {
 		    todasUnidadesDisponiveis = usuarioDAO.listarUnidadesDisponiveis();
-		    System.out.println("DEBUG SERVLET: Quantidade de unidades encontradas no banco: " + (todasUnidadesDisponiveis != null ? todasUnidadesDisponiveis.size() : "null"));
 		} catch (SQLException e) {
 		    System.err.println("Erro ao listar unidades: " + e.getMessage());
 		}
 
 		String idParam = request.getParameter("id");
-		if (idParam != null && !idParam.isEmpty()) { // Modo de Edição
+		String autorizado = request.getParameter("autorizado");
+		String tokenOk = request.getParameter("token_ok");
+		HttpSession sessaoAtual = request.getSession();
+
+		if (idParam != null && !idParam.isEmpty()) {
 			isEditing = true;
 			try {
 				int idUsuarioSendoEditado = Integer.parseInt(idParam);
-				Usuario usuarioEncontrado = usuarioDAO.buscarUsuarioPorId(idUsuarioSendoEditado);
 
-				if (usuarioEncontrado != null) {
-					usuarioParaForm = usuarioEncontrado;
-					request.setAttribute("title", "Editar Usuário");
-					
-					// -------------------------------------------------------------
-				    // ADICIONE ESTE BLOCO AQUI PARA CARREGAR AS PERMISSÕES DO USUÁRIO
-				    // -------------------------------------------------------------
-				    try (Connection conn = Conexao.conectar()) {
-				        // Carrega as unidades que este usuário já possui salvas no banco
-				        List<String> unidadesDoUsuario = usuarioDAO.carregarUnidadesDoUsuario(conn, idUsuarioSendoEditado);
-				        usuarioParaForm.setUnidadesPermitidas(unidadesDoUsuario);
+				// 1. CLIQUE LEGÍTIMO DA LISTAGEM (&autorizado=true)
+				if ("true".equals(autorizado)) {
+					sessaoAtual.setAttribute("id_usuario_clicado", idUsuarioSendoEditado);
+					response.sendRedirect(request.getContextPath() + "/CadastrarUsuarioServlet?action=edit&id=" + idUsuarioSendoEditado + "&token_ok=true");
+					return;
+				}
 
-				        // Carrega os módulos granulares que este usuário já possui salvos no banco
-				        List<String> modulosDoUsuario = usuarioDAO.carregarModulosDoUsuario(conn, idUsuarioSendoEditado);
-				        usuarioParaForm.setModulosPermitidos(modulosDoUsuario);
-				    } catch (SQLException ex) {
-				        System.err.println("Erro ao carregar unidades/módulos do usuário para edição: " + ex.getMessage());
-				    }
-
-					boolean isUsuarioLogadoSuperAdmin = PerfilUsuario.SUPER_ADMINISTRADOR.name()
-							.equalsIgnoreCase(usuarioLogado.getPerfil());
-					boolean isUsuarioLogadoAdmin = PerfilUsuario.ADMINISTRADOR.name()
-							.equalsIgnoreCase(usuarioLogado.getPerfil());
-
-					boolean isUsuarioSendoEditadoSuperAdmin = PerfilUsuario.SUPER_ADMINISTRADOR.name()
-							.equalsIgnoreCase(usuarioParaForm.getPerfil());
-					boolean isUsuarioSendoEditadoAdmin = PerfilUsuario.ADMINISTRADOR.name()
-							.equalsIgnoreCase(usuarioParaForm.getPerfil());
-
-					if (isUsuarioLogadoSuperAdmin) {
-						if (usuarioParaForm.getId() == usuarioLogado.getId()) {
-							disablePerfilField = true;
-							disableModuleCheckboxes = true;
-						} else {
-							disablePerfilField = false;
-							disableModuleCheckboxes = false;
-						}
+				// 2. CONSUMO DO TOKEN DE SEGURANÇA (Limpa o parâmetro feio da URL)
+				if ("true".equals(tokenOk)) {
+					Integer idPermitidoObj = (Integer) sessaoAtual.getAttribute("id_usuario_clicado");
+					if (idPermitidoObj != null && idPermitidoObj == idUsuarioSendoEditado) {
+						response.sendRedirect(request.getContextPath() + "/CadastrarUsuarioServlet?action=edit&id=" + idUsuarioSendoEditado);
+						return;
 					}
-					else if (isUsuarioLogadoAdmin) {
-						if (isUsuarioSendoEditadoSuperAdmin || isUsuarioSendoEditadoAdmin) {
-							disablePerfilField = true;
-							disableModuleCheckboxes = true;
-						} else { 
+				}
+
+				// 3. TRAVA ANTI-IDOR / ALTERAÇÃO MANUAL NA URL
+				Integer idPermitidoObj = (Integer) sessaoAtual.getAttribute("id_usuario_clicado");
+
+				if (idPermitidoObj == null || idPermitidoObj != idUsuarioSendoEditado) {
+					sessaoAtual.removeAttribute("id_usuario_clicado");
+					
+					// ATIVA A FLAG DE ERRO IDOR E BLOQUEIA A CARGA DOS DADOS REAIS
+					request.setAttribute("erroIdor", true);
+					request.setAttribute("title", "Acesso Negado");
+					usuarioParaForm = new Usuario();
+					usuarioParaForm.setId(idUsuarioSendoEditado);
+				} else {
+					// Consome o token após o uso legítimo
+					sessaoAtual.removeAttribute("id_usuario_clicado");
+
+					Usuario usuarioEncontrado = usuarioDAO.buscarUsuarioPorId(idUsuarioSendoEditado);
+
+					if (usuarioEncontrado != null) {
+						usuarioParaForm = usuarioEncontrado;
+						request.setAttribute("title", "Editar Usuário");
+						
+					    try (Connection conn = Conexao.conectar()) {
+					        List<String> unidadesDoUsuario = usuarioDAO.carregarUnidadesDoUsuario(conn, idUsuarioSendoEditado);
+					        usuarioParaForm.setUnidadesPermitidas(unidadesDoUsuario);
+
+					        List<String> modulosDoUsuario = usuarioDAO.carregarModulosDoUsuario(conn, idUsuarioSendoEditado);
+					        usuarioParaForm.setModulosPermitidos(modulosDoUsuario);
+					    } catch (SQLException ex) {
+					        System.err.println("Erro ao carregar permissões: " + ex.getMessage());
+					    }
+
+						boolean isUsuarioLogadoSuperAdmin = PerfilUsuario.SUPER_ADMINISTRADOR.name().equalsIgnoreCase(usuarioLogado.getPerfil());
+						boolean isUsuarioLogadoAdmin = PerfilUsuario.ADMINISTRADOR.name().equalsIgnoreCase(usuarioLogado.getPerfil());
+						boolean isUsuarioSendoEditadoSuperAdmin = PerfilUsuario.SUPER_ADMINISTRADOR.name().equalsIgnoreCase(usuarioParaForm.getPerfil());
+						boolean isUsuarioSendoEditadoAdmin = PerfilUsuario.ADMINISTRADOR.name().equalsIgnoreCase(usuarioParaForm.getPerfil());
+
+						if (isUsuarioLogadoSuperAdmin) {
 							if (usuarioParaForm.getId() == usuarioLogado.getId()) {
 								disablePerfilField = true;
 								disableModuleCheckboxes = true;
-							} else {
-								disablePerfilField = false;
-								disableModuleCheckboxes = false;
+							}
+						} else if (isUsuarioLogadoAdmin) {
+							if (isUsuarioSendoEditadoSuperAdmin || isUsuarioSendoEditadoAdmin || usuarioParaForm.getId() == usuarioLogado.getId()) {
+								disablePerfilField = true;
+								disableModuleCheckboxes = true;
+							}
+						} else {
+							if (usuarioParaForm.getId() != usuarioLogado.getId()) {
+								request.setAttribute("erroIdor", true);
 							}
 						}
+					} else {
+						usuarioParaForm = new Usuario();
+						usuarioParaForm.setId(idUsuarioSendoEditado);
+						request.setAttribute("title", "Editar Usuário");
 					}
-					else {
-						if (usuarioParaForm.getId() == usuarioLogado.getId()) {
-							disablePerfilField = true;
-							disableModuleCheckboxes = true;
-						} else {
-							String encodedMessage = URLEncoder.encode(
-									"Você não tem permissão para editar este usuário.",
-									StandardCharsets.UTF_8.toString());
-							response.sendRedirect(request.getContextPath()
-									+ "/GerenciarUsuariosServlet?message=error&custom_message=" + encodedMessage);
-							return;
-						}
-					}
-
-				} else {
-					String encodedMessage = URLEncoder.encode("Usuário não encontrado para edição.",
-							StandardCharsets.UTF_8.toString());
-					response.sendRedirect(request.getContextPath()
-							+ "/GerenciarUsuariosServlet?message=error&custom_message=" + encodedMessage);
-					return;
 				}
-			} catch (NumberFormatException e) {
-				System.err.println("ID inválido na URL para Usuário: " + idParam + ". Detalhes: " + e.getMessage());
-				String encodedMessage = URLEncoder.encode("ID de usuário inválido.", StandardCharsets.UTF_8.toString());
-				response.sendRedirect(request.getContextPath()
-						+ "/GerenciarUsuariosServlet?message=error&custom_message=" + encodedMessage);
-				return;
-			} catch (SQLException e) {
-				System.err.println(
-						"Erro de BD ao buscar Usuário por ID no CadastrarUsuarioServlet (GET): " + e.getMessage());
-				e.printStackTrace();
-				String encodedMessage = URLEncoder.encode("Erro no banco de dados ao carregar usuário.",
-						StandardCharsets.UTF_8.toString());
-				response.sendRedirect(request.getContextPath()
-						+ "/GerenciarUsuariosServlet?message=error&custom_message=" + encodedMessage);
-				return;
+			} catch (Exception e) {
+				System.err.println("Erro no ID do usuário: " + e.getMessage());
+				request.setAttribute("erroIdor", true);
 			}
-		} else { // Modo de Cadastro
+		} else {
 			request.setAttribute("title", "Cadastro de Usuário");
-			boolean isUsuarioLogadoSuperAdmin = PerfilUsuario.SUPER_ADMINISTRADOR.name()
-					.equalsIgnoreCase(usuarioLogado.getPerfil());
-			boolean isUsuarioLogadoAdmin = PerfilUsuario.ADMINISTRADOR.name()
-					.equalsIgnoreCase(usuarioLogado.getPerfil());
-
-			if (isUsuarioLogadoSuperAdmin || isUsuarioLogadoAdmin) {
-				disablePerfilField = false;
-				disableModuleCheckboxes = false;
-			} else {
-				disablePerfilField = true;
-				disableModuleCheckboxes = true;
-			}
+			sessaoAtual.removeAttribute("id_usuario_clicado");
 		}
 
 		List<String> perfisDisponiveisParaSelecao = new ArrayList<>();
@@ -223,14 +198,11 @@ public class CadastrarUsuarioServlet extends HttpServlet {
 		for (PerfilUsuario perfilOption : PerfilUsuario.values()) {
 			if (perfilLogadoEnum == PerfilUsuario.SUPER_ADMINISTRADOR) {
 				perfisDisponiveisParaSelecao.add(perfilOption.name().toLowerCase());
-			}
-			else if (perfilLogadoEnum == PerfilUsuario.ADMINISTRADOR) {
-				if (perfilOption != PerfilUsuario.SUPER_ADMINISTRADOR
-						&& perfilOption.getHierarquia() >= perfilLogadoEnum.getHierarquia()) {
+			} else if (perfilLogadoEnum == PerfilUsuario.ADMINISTRADOR) {
+				if (perfilOption != PerfilUsuario.SUPER_ADMINISTRADOR && perfilOption.getHierarquia() >= perfilLogadoEnum.getHierarquia()) {
 					perfisDisponiveisParaSelecao.add(perfilOption.name().toLowerCase());
 				}
-			}
-			else {
+			} else {
 				if (perfilOption == perfilLogadoEnum) {
 					perfisDisponiveisParaSelecao.add(perfilOption.name().toLowerCase());
 				}
@@ -254,13 +226,10 @@ public class CadastrarUsuarioServlet extends HttpServlet {
 		request.setAttribute("usuarioModulosJson", gson.toJson(usuarioParaForm.getModulosPermitidos()));
 		request.setAttribute("todasUnidadesJson", gson.toJson(todasUnidadesDisponiveis));
 		request.setAttribute("usuarioUnidadesJson", gson.toJson(usuarioParaForm.getUnidadesPermitidas()));
-		
-		// ADICIONE ESTA LINHA PARA ENVIAR O OBJETO COMPLETO DO USUÁRIO EM JSON PARA O JS:
 		request.setAttribute("usuarioJson", gson.toJson(usuarioParaForm));
 
 		request.getRequestDispatcher("/WEB-INF/jsp/cadastro-usuario.jsp").forward(request, response);
 	}
-
 	@Override
 	protected void doPost(HttpServletRequest request, HttpServletResponse response)
 			throws ServletException, IOException {

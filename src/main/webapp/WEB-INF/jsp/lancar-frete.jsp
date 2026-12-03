@@ -1,10 +1,10 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/fmt" prefix="fmt" %>
 <%
-    if (session.getAttribute("usuarioLogado") == null) {
-        response.sendRedirect(request.getContextPath() + "/LoginServlet?message=session_expired");
-        return;
-    }
+    model.Usuario usuarioLogadoFrete = (model.Usuario) session.getAttribute("usuarioLogado");
+    boolean podeInserirFrete = usuarioLogadoFrete != null && usuarioLogadoFrete.temPermissao("frete", "INSERIR");
+    boolean podeEditarFrete  = usuarioLogadoFrete != null && usuarioLogadoFrete.temPermissao("frete", "EDITAR");
+    boolean podeExcluirFrete = usuarioLogadoFrete != null && usuarioLogadoFrete.temPermissao("frete", "EXCLUIR");
 %>
 
 <!DOCTYPE html>
@@ -76,11 +76,16 @@
                     <!-- LINHA 1: 4 COLUNAS (Transportadora, Nota Fiscal, Volume, Observação) -->
                     <div class="row">
                         <div class="col-md-3 mb-3 position-relative">
-                            <label for="transportadoraBusca" class="form-label">Transportadora:</label>
-                            <input type="text" id="transportadoraBusca" class="form-control maiusculo" placeholder="Digite para buscar..." autocomplete="off" required>
-                            <input type="hidden" id="transportadoraId" name="transportadoraId">
-                            <div id="listaSugestoes" class="list-group"></div>
-                        </div>
+						    <label for="transportadoraBusca" class="form-label">Transportadora (F1 p/ Completa):</label>
+						    <div class="input-group">
+						        <input type="text" id="transportadoraBusca" class="form-control maiusculo" placeholder="Digite ou aperte F1..." autocomplete="off" required>
+						        <button class="btn btn-outline-secondary" type="button" id="btnModalTransportadora" title="Pesquisar Transportadora">
+						            <i class="fas fa-search"></i>
+						        </button>
+						    </div>
+						    <input type="hidden" id="transportadoraId" name="transportadoraId">
+						    <div id="listaSugestoes" class="list-group shadow-sm position-absolute w-100" style="z-index: 1050; max-height: 250px; overflow-y: auto;"></div>
+						</div>
 
                         <div class="col-md-3 mb-3">
                             <label for="notaFiscal" class="form-label">Nota Fiscal:</label>
@@ -228,6 +233,88 @@
         <!-- 3. RODAPÉ -->
         <jsp:include page="/WEB-INF/jsp/layout/footer.jsp" />
     </main>
+    
+    <!-- ==========================================================
+     MODAIS DO SISTEMA (Necessários para o ModalService.js)
+========================================================== -->
+
+<!-- Modal de Alerta -->
+<div class="modal fade" id="alertModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content-custom" id="alertBox">
+            <h3 id="alertTitle"></h3>
+            <p id="alertMessage"></p>
+            <div class="modal-buttons">
+                <button type="button" class="btn-confirmar" id="alertOkBtn">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de Confirmação -->
+<div class="modal fade" id="confirmModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="background: transparent; border: none; box-shadow: none;">
+            <div class="modal-content-custom" id="confirmBox">
+                <h3 id="confirmTitle"></h3>
+                <p id="confirmMessage"></p>
+                <div class="modal-buttons">
+                    <button type="button" class="btn-cancelar" id="confirmCancelBtn">Cancelar</button>
+                    <button type="button" class="btn-confirmar" id="confirmOkBtn">Confirmar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de Seleção de Transportadoras -->
+<div class="modal fade" id="modalSelecionarTransportadora" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-truck me-2"></i>Selecionar Transportadora</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <input type="text" class="form-control form-control-sm maiusculo" id="inputBuscaTransportadoraModal" placeholder="Digite para filtrar por Razão Social, Nome Fantasia ou CNPJ...">
+                </div>
+                <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
+                    <table class="table table-sm table-hover align-middle" style="font-size: 0.85rem;">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th>ID</th>
+                                <th>Razão Social</th>
+                                <th>Nome Fantasia</th>
+                                <th>CNPJ</th>
+                                <th class="text-center" style="width: 90px;">Ação</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabelaModalTransportadorasBody">
+                            <!-- Preenchido via JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer d-flex justify-content-between align-items-center">
+                <div class="small text-muted" id="paginacaoInfoTransportadora">Mostrando 0 de 0</div>
+                <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-outline-secondary" id="btnPaginaAnterior" onclick="mudarPaginaTransportadora(-1)">Anterior</button>
+                    <button type="button" class="btn btn-outline-secondary disabled" id="paginaAtualIndice">1</button>
+                    <button type="button" class="btn btn-outline-secondary" id="btnPaginaProxima" onclick="mudarPaginaTransportadora(1)">Próximo</button>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Fechar</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    const PERMISSOES_FRETE = {
+        inserir: <%= podeInserirFrete %>,
+        editar:  <%= podeEditarFrete %>,
+        excluir: <%= podeExcluirFrete %>
+    };
+</script>
 
     <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>

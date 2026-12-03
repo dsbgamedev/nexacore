@@ -462,6 +462,20 @@
             </div>
         </div>
     </div>
+    
+    <script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const errorMsg = urlParams.get('errorMsg');
+        
+        if (errorMsg && typeof ModalService !== 'undefined' && typeof ModalService.error === 'function') {
+            ModalService.error("Acesso Negado", decodeURIComponent(errorMsg)).then(() => {
+                // Sirmataen a malinis ti URL tapno saan a sumangsango manen ti modal inton ma-refresh
+                window.history.replaceState({}, document.title, window.location.pathname);
+            });
+        }
+    });
+</script>
 
     <!-- SCRIPTS -->
     <script src="${pageContext.request.contextPath}/assets/js/global-branding.js" defer></script>

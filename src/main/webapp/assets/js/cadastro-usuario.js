@@ -1,4 +1,3 @@
-
 document.addEventListener("DOMContentLoaded", function () {
     console.log("NexaCore: Inicializando script de cadastro de usuário...");
 

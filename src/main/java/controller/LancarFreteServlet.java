@@ -2,13 +2,13 @@ package controller;
 
 import com.google.gson.Gson; 
 import com.google.gson.GsonBuilder; 
+import util.AuditoriaService;
 import util.LocalDateAdapter; 
 import util.LocalTimeAdapter; 
 import java.time.LocalDate; 
 import java.time.LocalTime; 
 import dao.FreteDAO;
 import dao.TransportadoraDAO;
-import dao.LogDAO; 
 import model.Frete;
 import model.Transportadora;
 import model.Usuario; 
@@ -44,10 +44,18 @@ public class LancarFreteServlet extends HttpServlet {
             .registerTypeAdapter(LocalTime.class, new LocalTimeAdapter())
             .create();
 
-    private boolean checkPermission(Usuario usuario) {
+    private String obterIpCliente(HttpServletRequest request) {
+        String ipCliente = request.getHeader("X-Forwarded-For");
+        if (ipCliente == null || ipCliente.isEmpty()) {
+            ipCliente = request.getRemoteAddr();
+        }
+        return ipCliente;
+    }
+
+    // Validação branda para leitura/consulta (GET)
+    private boolean checkReadPermission(Usuario usuario) {
         if (usuario == null) return false;
         String perfil = usuario.getPerfil();
-        List<String> modulosPermitidos = usuario.getModulosPermitidos();
         
         if (PerfilUsuario.SUPER_ADMINISTRADOR.name().equalsIgnoreCase(perfil) ||
             PerfilUsuario.ADMINISTRADOR.name().equalsIgnoreCase(perfil) ||
@@ -55,8 +63,24 @@ public class LancarFreteServlet extends HttpServlet {
             return true;
         } 
         
-        return modulosPermitidos != null && modulosPermitidos.stream()
-                .anyMatch(m -> m.equalsIgnoreCase(REQUIRED_MODULE) || m.equalsIgnoreCase("frete"));
+        return usuario.temPermissao(REQUIRED_MODULE, "CONSULTAR") ||
+               usuario.temPermissao(REQUIRED_MODULE, "INSERIR") ||
+               usuario.temPermissao(REQUIRED_MODULE, "EDITAR") ||
+               usuario.temPermissao(REQUIRED_MODULE, "EXCLUIR");
+    }
+
+    // Validação estrita para escrita (POST, PUT, DELETE) baseada na ação granular desejada
+    private boolean checkWritePermission(Usuario usuario, String acaoDesejada) {
+        if (usuario == null) return false;
+        String perfil = usuario.getPerfil();
+        
+        if (PerfilUsuario.SUPER_ADMINISTRADOR.name().equalsIgnoreCase(perfil) ||
+            PerfilUsuario.ADMINISTRADOR.name().equalsIgnoreCase(perfil) ||
+            (perfil != null && perfil.toLowerCase().contains("admin"))) {
+            return true;
+        } 
+        
+        return usuario.temPermissao(REQUIRED_MODULE, acaoDesejada);
     }
     
     private void handleAccessDeniedGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
@@ -72,7 +96,7 @@ public class LancarFreteServlet extends HttpServlet {
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         response.setContentType("application/json"); 
         response.setCharacterEncoding("UTF-8");
-        response.getWriter().write(gson.toJson(Map.of("error", "Acesso negado. Você não tem permissão para realizar esta operação.")));
+        response.getWriter().write(gson.toJson(Map.of("error", "Acesso negado. Você não possui permissão para realizar esta operação.")));
         response.getWriter().flush();
     }
     
@@ -81,12 +105,11 @@ public class LancarFreteServlet extends HttpServlet {
             throws ServletException, IOException {
         
         String path = request.getServletPath();
+        HttpSession session = request.getSession(false);
+        Usuario usuarioLogado = (session != null) ? (Usuario) session.getAttribute("usuarioLogado") : null;
 
-        // Tratamento seguro para o autocomplete de transportadoras via GET
         if ("/ListarTransportadorasServlet".equals(path)) {
-            HttpSession session = request.getSession(false);
-            Usuario usuarioLogado = (session != null) ? (Usuario) session.getAttribute("usuarioLogado") : null;
-            if (!checkPermission(usuarioLogado)) {
+            if (!checkReadPermission(usuarioLogado)) {
                 response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 response.setContentType("application/json");
                 response.getWriter().write("[]");
@@ -95,14 +118,25 @@ public class LancarFreteServlet extends HttpServlet {
             processarAutocomplete(request, response);
             return;
         }
-
-        HttpSession session = request.getSession(false);
-        Usuario usuarioLogado = (session != null) ? (Usuario) session.getAttribute("usuarioLogado") : null;
         
-        if (!checkPermission(usuarioLogado)) {
+        // Verifica se tem permissão de leitura genérica
+        if (!checkReadPermission(usuarioLogado)) {
             handleAccessDeniedGet(request, response);
             return;
         }
+
+     // --- BLOQUEIO DE SEGURANÇA: Se o usuário possui apenas permissão de Consulta ---
+        if (!checkWritePermission(usuarioLogado, "INSERIR") && !checkWritePermission(usuarioLogado, "EDITAR")) {
+            String mensagemErro = "Acesso Negado: Seu perfil possui apenas permissão de Consulta para este módulo. Entre em contato com o administrador.";
+            HttpSession sess = request.getSession(true);
+            sess.setAttribute("toastMessage", mensagemErro);
+            
+            // Codifica a mensagem para transitar com segurança na URL
+            String mensagemEncoded = java.net.URLEncoder.encode(mensagemErro, "UTF-8");
+            response.sendRedirect(request.getContextPath() + "/MenuServlet?errorMsg=" + mensagemEncoded);
+            return;
+        }
+        // -------------------------------------------------------------------------------
 
         int idUnidadeAtiva = (usuarioLogado.getUnidadeAtivaId() != null) ? usuarioLogado.getUnidadeAtivaId() : 7;
 
@@ -143,22 +177,28 @@ public class LancarFreteServlet extends HttpServlet {
         HttpSession session = request.getSession(false);
         Usuario usuarioLogado = (session != null) ? (Usuario) session.getAttribute("usuarioLogado") : null;
         
-        if (!checkPermission(usuarioLogado)) {
-            handleAccessDeniedAjax(response);
+        String action = request.getParameter("action");
+        
+        // Se for requisição de listagem/busca (Ajax de consulta), exige apenas permissão de leitura
+        if (action != null && !action.isEmpty()) {
+            if (!checkReadPermission(usuarioLogado)) {
+                handleAccessDeniedAjax(response);
+                return;
+            }
+            processarListagemAjax(request, response);
             return;
         }
 
-        String action = request.getParameter("action");
-        
-        // Se houver parâmetro de ação (buscaGeral ou fretesDoDia), processa via AJAX a listagem idêntica à consulta
-        if (action != null && !action.isEmpty()) {
-            processarListagemAjax(request, response);
+        // Se for inserção de novo frete, exige estritamente permissão de INSERIR
+        if (!checkWritePermission(usuarioLogado, "INSERIR")) {
+            handleAccessDeniedAjax(response);
             return;
         }
 
         response.setContentType("application/json"); 
         response.setCharacterEncoding("UTF-8");
         PrintWriter out = response.getWriter();
+        String ipCliente = obterIpCliente(request);
         
         try {
             String jsonFrete = getJsonPayload(request);
@@ -178,7 +218,21 @@ public class LancarFreteServlet extends HttpServlet {
             Frete freteSalvo = freteDAO.salvarERetornar(frete); 
 
             if (freteSalvo != null) {
-                registrarLog(usuarioLogado, freteSalvo, "INSERÇÃO", request.getRemoteAddr());
+                if (usuarioLogado != null) {
+                    AuditoriaService.registrar(
+                        Long.valueOf(usuarioLogado.getId()),
+                        usuarioLogado.getUsername(),
+                        "Fretes",
+                        "CRIAR",
+                        "fretes",
+                        (long) freteSalvo.getId(),
+                        "Lançamento de novo frete - NF: " + freteSalvo.getNotaFiscal(),
+                        "{}",
+                        gson.toJson(freteSalvo),
+                        ipCliente
+                    );
+                }
+
                 response.setStatus(HttpServletResponse.SC_CREATED);
                 out.print(gson.toJson(Map.of("success", true, "message", "Frete inserido com sucesso!", "frete", freteSalvo)));
             }
@@ -194,20 +248,25 @@ public class LancarFreteServlet extends HttpServlet {
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
         String termo = request.getParameter("termo");
+        
+        String limiteStr = request.getParameter("limite");
+        String offsetStr = request.getParameter("offset");
+        
+        int limite = (limiteStr != null) ? Integer.parseInt(limiteStr) : 1000;
+        int offset = (offsetStr != null) ? Integer.parseInt(offsetStr) : 0;
+
         try {
-            if (termo != null && !termo.trim().isEmpty()) {
-                // Utiliza a mesma chamada flexível do DAO de transportadoras
-                List<Transportadora> lista = transportadoraDAO.listarItens("ATIVA", 0, 50, termo.trim(), "nome", "ASC");
-                response.getWriter().print(gson.toJson(lista));
-            } else {
-                response.getWriter().print("[]");
-            }
+            String termoBusca = (termo != null) ? termo.trim() : "";
+            // Agtawag iti DAO tapno mangala kadagiti transportadora nga aktibo
+            List<Transportadora> lista = transportadoraDAO.listarItens("ATIVA", offset, limite, termoBusca, "razao_social", "ASC");
+            response.getWriter().print(gson.toJson(lista));
         } catch (SQLException e) {
+            System.err.println("Erro no autocomplete de transportadoras: " + e.getMessage());
             response.setStatus(500);
             response.getWriter().print("[]");
         }
     }
-
+    
     private void processarListagemAjax(HttpServletRequest request, HttpServletResponse response) throws IOException {
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
@@ -236,7 +295,6 @@ public class LancarFreteServlet extends HttpServlet {
             int total;
             LocalDate hoje = LocalDate.now();
 
-            // Se for busca geral e o termo estiver preenchido
             if ("buscaGeral".equals(action) && !termo.isEmpty()) {
                 lista = freteDAO.listarPorTermoPaginado(termo, limite, offset, orderBy, orderDir, idUnidadeAtiva);
                 total = freteDAO.contarTotalFretesPorTermo(termo, idUnidadeAtiva);
@@ -245,7 +303,6 @@ public class LancarFreteServlet extends HttpServlet {
                 total = freteDAO.contarTotalFretesDoDia(hoje, idUnidadeAtiva);
             }
 
-            // Padroniza a resposta JSON idêntica ao que o front-end (lancar-frete.js) espera
             Map<String, Object> responseData = new HashMap<>();
             responseData.put("fretes", lista);
             responseData.put("totalRegistros", total);
@@ -268,7 +325,8 @@ public class LancarFreteServlet extends HttpServlet {
         HttpSession session = request.getSession(false); 
         Usuario usuarioLogado = (session != null) ? (Usuario) session.getAttribute("usuarioLogado") : null;
         
-        if (!checkPermission(usuarioLogado)) {
+        // Exige estritamente permissão de EDITAR
+        if (!checkWritePermission(usuarioLogado, "EDITAR")) {
             handleAccessDeniedAjax(response);
             return;
         }
@@ -276,6 +334,7 @@ public class LancarFreteServlet extends HttpServlet {
         response.setContentType("application/json"); 
         response.setCharacterEncoding("UTF-8");
         PrintWriter out = response.getWriter();
+        String ipCliente = obterIpCliente(request);
         
         try {
             String jsonFrete = getJsonPayload(request);
@@ -296,7 +355,21 @@ public class LancarFreteServlet extends HttpServlet {
 
             if (freteDAO.atualizar(freteNovo)) {
                 Frete freteAtualizado = freteDAO.buscarPorIdComNomeTransportadora(freteNovo.getId());
-                registrarLogEdicao(usuarioLogado, freteAntigo, freteAtualizado, request.getRemoteAddr());
+
+                if (usuarioLogado != null) {
+                    AuditoriaService.registrar(
+                        Long.valueOf(usuarioLogado.getId()),
+                        usuarioLogado.getUsername(),
+                        "Fretes",
+                        "EDITAR",
+                        "fretes",
+                        (long) freteNovo.getId(),
+                        "Atualização de dados do frete - NF: " + freteNovo.getNotaFiscal(),
+                        gson.toJson(freteAntigo),
+                        gson.toJson(freteAtualizado),
+                        ipCliente
+                    );
+                }
 
                 response.setStatus(HttpServletResponse.SC_OK); 
                 out.print(gson.toJson(Map.of("success", true, "message", "Frete atualizado com sucesso!", "frete", freteAtualizado)));
@@ -314,13 +387,15 @@ public class LancarFreteServlet extends HttpServlet {
         HttpSession session = request.getSession(false);
         Usuario usuarioLogado = (session != null) ? (Usuario) session.getAttribute("usuarioLogado") : null;
         
-        if (!checkPermission(usuarioLogado)) {
+        // Exige estritamente permissão de EXCLUIR
+        if (!checkWritePermission(usuarioLogado, "EXCLUIR")) {
             handleAccessDeniedAjax(response);
             return;
         }
         
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
+        String ipCliente = obterIpCliente(request);
         
         try {
             String idParam = request.getParameter("id"); 
@@ -333,11 +408,24 @@ public class LancarFreteServlet extends HttpServlet {
             Frete freteExcluido = freteDAO.buscarPorIdComNomeTransportadora(idFrete);
 
             if (freteDAO.excluir(idFrete)) {
-                String detalhe = (freteExcluido != null) 
-                    ? "Excluiu frete ID: " + idFrete + " | NF: " + freteExcluido.getNotaFiscal() + " | Transp: " + freteExcluido.getNomeTransportadora()
-                    : "Excluiu frete ID: " + idFrete;
-                
-                LogDAO.registrar(usuarioLogado.getId(), usuarioLogado.getUsername(), "EXCLUSÃO", "fretes", detalhe, request.getRemoteAddr());
+                String descricao = (freteExcluido != null) 
+                    ? "Exclusão de frete - NF: " + freteExcluido.getNotaFiscal() + " | Transp: " + freteExcluido.getNomeTransportadora()
+                    : "Exclusão de frete ID: " + idFrete;
+
+                if (usuarioLogado != null) {
+                    AuditoriaService.registrar(
+                        Long.valueOf(usuarioLogado.getId()),
+                        usuarioLogado.getUsername(),
+                        "Fretes",
+                        "EXCLUIR",
+                        "fretes",
+                        (long) idFrete,
+                        descricao,
+                        freteExcluido != null ? gson.toJson(freteExcluido) : "{}",
+                        "{\"status\": \"Excluído\"}",
+                        ipCliente
+                    );
+                }
 
                 response.setStatus(HttpServletResponse.SC_OK); 
                 response.getWriter().write(gson.toJson(Map.of("success", true, "message", "Frete excluído.")));
@@ -348,38 +436,6 @@ public class LancarFreteServlet extends HttpServlet {
         } finally {
             response.getWriter().flush();
         }
-    }
-    
-    private void registrarLog(Usuario u, Frete f, String acao, String ip) {
-        try {
-            String detalhe = String.format("ID: %d | NF: %s | Valor: R$ %.2f | %% Frete: %.2f%%", 
-                             f.getId(), f.getNotaFiscal(), f.getValorNf(), 
-                             f.getPorcentagemFrete() != null ? f.getPorcentagemFrete() : 0.0);
-            
-            LogDAO.registrar(u.getId(), u.getUsername(), acao, "fretes", detalhe, ip);
-        } catch (Exception e) { e.printStackTrace(); }
-    }
-    
-    private void registrarLogEdicao(Usuario u, Frete antigo, Frete novo, String ip) {
-        try {
-            StringBuilder sb = new StringBuilder("Editou frete ID: " + novo.getId());
-            
-            if (!Objects.equals(antigo.getValorNf(), novo.getValorNf())) {
-                sb.append(String.format(" | Valor NF: %.2f -> %.2f", antigo.getValorNf(), novo.getValorNf()));
-            }
-            
-            if (!Objects.equals(antigo.getValorFrete(), novo.getValorFrete())) {
-                sb.append(String.format(" | Valor Frete: %.2f -> %.2f", antigo.getValorFrete(), novo.getValorFrete()));
-            }
-
-            if (!Objects.equals(antigo.getPorcentagemFrete(), novo.getPorcentagemFrete())) {
-                sb.append(String.format(" | %% Frete: %.2f%% -> %.2f%%", 
-                    antigo.getPorcentagemFrete() != null ? antigo.getPorcentagemFrete() : 0.0, 
-                    novo.getPorcentagemFrete() != null ? novo.getPorcentagemFrete() : 0.0));
-            }
-
-            LogDAO.registrar(u.getId(), u.getUsername(), "EDIÇÃO", "fretes", sb.toString(), ip);
-        } catch (Exception e) { e.printStackTrace(); }
     }
 
     private String getJsonPayload(HttpServletRequest request) throws IOException {

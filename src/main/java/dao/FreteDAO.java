@@ -28,10 +28,11 @@ public class FreteDAO {
         "WHERE id = ?";
 
     private static final String SQL_SELECT_JOIN = 
-    		"SELECT f.id, f.id_filial, f.data_lancamento, f.hora_lancamento, f.id_transportadora, t.nome_fantasia AS nome_transportadora, " +
-		    "f.nota_fiscal, f.volume, f.peso_liquido, f.valor_nf, f.observacao, f.nome_empresa, f.nome_cliente, f.valor_frete, f.porcentagem_frete " +
-		    "FROM frete f " +
-		    "JOIN transportadoras t ON f.id_transportadora = t.id_transportadora";
+            "SELECT f.id, f.id_filial, f.data_lancamento, f.hora_lancamento, f.id_transportadora, " +
+            "COALESCE(NULLIF(t.nome_fantasia, ''), t.razao_social) AS nome_transportadora, " +
+            "f.nota_fiscal, f.volume, f.peso_liquido, f.valor_nf, f.observacao, f.nome_empresa, f.nome_cliente, f.valor_frete, f.porcentagem_frete " +
+            "FROM frete f " +
+            "JOIN transportadoras t ON f.id_transportadora = t.id_transportadora";
     
     private static final String SQL_SELECT_BY_ID = SQL_SELECT_JOIN + " WHERE f.id = ?";
 
@@ -111,7 +112,7 @@ public class FreteDAO {
         String direcao = (orderDir != null && orderDir.equalsIgnoreCase("ASC")) ? "ASC" : "DESC";
 
         String sql = SQL_SELECT_JOIN +
-                     " WHERE (LOWER(t.nome_fantasia) LIKE ? OR LOWER(f.nota_fiscal) LIKE ? OR LOWER(f.nome_cliente) LIKE ? OR LOWER(f.nome_empresa) LIKE ? OR LOWER(f.observacao) LIKE ? OR CAST(f.id AS TEXT) LIKE ?) " +
+                     " WHERE (LOWER(t.nome_fantasia) LIKE ? OR LOWER(t.razao_social) LIKE ? OR LOWER(t.cnpj) LIKE ? OR LOWER(f.nota_fiscal) LIKE ? OR LOWER(f.nome_cliente) LIKE ? OR LOWER(f.nome_empresa) LIKE ? OR LOWER(f.observacao) LIKE ? OR CAST(f.id AS TEXT) LIKE ?) " +
                      " AND f.id_filial = ? " + 
                      " ORDER BY " + colunaSql + " " + direcao + 
                      " LIMIT ? OFFSET ?"; 
@@ -119,11 +120,11 @@ public class FreteDAO {
         String termoLike = "%" + termo.toLowerCase() + "%";
         try (Connection conn = Conexao.conectar();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
-            for(int i=1; i<=5; i++) stmt.setString(i, termoLike);
-            stmt.setString(6, "%" + termo + "%");
-            stmt.setInt(7, idFilial); 
-            stmt.setInt(8, limite); 
-            stmt.setInt(9, offset); 
+            for(int i=1; i<=7; i++) stmt.setString(i, termoLike);
+            stmt.setString(8, "%" + termo + "%");
+            stmt.setInt(9, idFilial); 
+            stmt.setInt(10, limite); 
+            stmt.setInt(11, offset); 
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) listaFretes.add(preencherFreteComTransportadora(rs));
             }

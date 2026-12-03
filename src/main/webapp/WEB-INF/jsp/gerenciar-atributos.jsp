@@ -9,12 +9,23 @@
     
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/menu.css">
     <link href="${pageContext.request.contextPath}/assets/css/global.css" rel="stylesheet">
     <link href="${pageContext.request.contextPath}/assets/css/layout.css" rel="stylesheet">
 </head>
-<body class="p-4 bg-light">
+<body class="p-4 bg-light" data-app-context-path="${pageContext.request.contextPath}">
 
 <div class="container-fluid py-4" style="max-width: 1300px; margin: auto;">
+    <!-- 1. INCLUI O MENU LATERAL DA PASTA DE LAYOUT -->
+    <jsp:include page="/WEB-INF/jsp/layout/sidebar.jsp" />
+
+    <!-- CONTEÚDO PRINCIPAL DENTRO DO LAYOUT -->
+    <main id="main-content" class="nexacore-main">
+        
+        <!-- 2. INCLUI A TOPBAR DA PASTA DE LAYOUT -->
+        <jsp:include page="/WEB-INF/jsp/layout/topbar.jsp" />
+    
 
     <!-- Cabeçalho Padrão com Tema Escuro Unificado -->
     <div class="card-cabecalho-padrao tema-escuro p-4 mb-4 shadow-sm border-0">
@@ -227,6 +238,17 @@
             </div>
         </div>
     </div>
+    <!-- Barra ti Paginasion -->
+	<div class="d-flex justify-content-between align-items-center mt-3 px-2">
+	    <div id="paginacao-info" class="text-muted small">
+	        Mangipakita 0 a 0 manipud 0 dagiti registro
+	    </div>
+	    <nav aria-label="Navegasion ti Panid">
+	        <ul id="paginacao-numeros" class="pagination pagination-sm mb-0">
+	            <!-- Pno-populate babaen ti JavaScript -->
+	        </ul>
+	    </nav>
+	</div>
 </div>
 <!-- RODAPÉ DINÂMICO UNIFICADO -->
 <jsp:include page="/WEB-INF/jsp/layout/footer.jsp" />
@@ -241,5 +263,7 @@
 <!-- Importando o seu novo serviço -->
 <script src="${pageContext.request.contextPath}/assets/js/modal-service.js"></script>
 <script src="${pageContext.request.contextPath}/assets/js/atributo.js"></script>
+ <script src="${pageContext.request.contextPath}/assets/js/menu.js"></script>
+
 </body>
 </html>

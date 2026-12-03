@@ -102,13 +102,14 @@ public class AuditoriaServlet extends HttpServlet {
         }
 
         AuditoriaDAO dao = new AuditoriaDAO();
-        // Certifique-se de que o DAO aceita os parâmetros de limite e offset
         List<Auditoria> logs = dao.listarComFiltros(usuario, modulo, tipoAcao, entidade, dataInicio, dataFim, limite, offset);
-        int totalRegistros = logs.size();
+
+        // Obtém o total real de registros considerando os filtros aplicados
+        int totalRegistros = dao.contarComFiltros(usuario, modulo, tipoAcao, entidade, dataInicio, dataFim);
 
         request.setAttribute("listaAuditoria", logs);
         request.setAttribute("totalRegistros", totalRegistros);
-        
+
         request.getRequestDispatcher("/WEB-INF/jsp/auditoria.jsp").forward(request, response);
     }
 

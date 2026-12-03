@@ -109,8 +109,8 @@ function preencherTabela(usuarios) {
             <td>${ultimoAcessoFormatado}</td>
             <td>${statusBadge}</td>
             <td class="text-center" style="white-space: nowrap;">
-                <!-- Botão Editar -->
-                <a href="${contextPath}/CadastrarUsuarioServlet?action=edit&id=${u.id}" class="btn btn-outline-primary btn-sm me-1" title="Editar">
+			<!-- Botão Editar Seguro -->
+                <a href="${contextPath}/CadastrarUsuarioServlet?action=edit&id=${u.id}&autorizado=true" class="btn btn-outline-primary btn-sm me-1" title="Editar">
                     <i class="bi bi-pencil"></i>
                 </a>
                 <!-- Botão Alternar Status (Ativar / Desativar) -->

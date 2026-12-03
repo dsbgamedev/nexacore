@@ -181,6 +181,10 @@ public class TransportadoraServlet extends HttpServlet {
                         request.setAttribute("enderecosCadastrados", dao.listarEnderecosPorTransportadora(id));
                         request.setAttribute("filiaisAssociadas", dao.listarFiliaisPorTransportadora(id));
                         
+                        // 👇 ADICIONE ESTAS DUAS LINHAS AQUI PARA CARREGAR OS DADOS NO MODO DE EDIÇÃO 👇
+                        request.setAttribute("listaTiposEndereco", dao.listarTiposEndereco());
+                        request.setAttribute("listaFiliais", new dao.FilialDAO().listar());
+                        
                         request.setAttribute("podeEditar", podeEditar);
                         request.getRequestDispatcher("/WEB-INF/jsp/cadastro-transportadora.jsp").forward(request, response);
                         return;
