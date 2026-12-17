@@ -112,6 +112,34 @@ document.addEventListener("DOMContentLoaded", function() {
             renderizarTabelaTransportadorasModal();
         });
     }
+	
+	// =========================================================
+	    // TRANSFORMAR A TECLA ENTER EM TAB EM TODOS OS CAMPOS
+	    // =========================================================
+	    document.addEventListener("DOMContentLoaded", function() {
+	        const formEnvio = document.getElementById("formEnvio");
+	        if (!formEnvio) return;
+
+	        // Seleciona todos os inputs, selects e textareas interativos do formulário
+	        const elementos = formEnvio.querySelectorAll("input, select, textarea");
+	        
+	        elementos.forEach((el, index) => {
+	            el.addEventListener("keydown", function(e) {
+	                // Se apertar Enter (ignorando o botão submit e a caixa de sugestões aberta)
+	                if (e.key === "Enter" && this.type !== "submit" && this.id !== "transportadoraNome") {
+	                    e.preventDefault(); // Impede o envio acidental do formulário
+	                    
+	                    // Pega o próximo elemento focável
+	                    const proximo = elementos[index + 1];
+	                    if (proximo) {
+	                        proximo.focus();
+	                        if (proximo.select) proximo.select(); // Seleciona o texto interno se houver
+	                    }
+	                }
+	            });
+	        });
+	    });
+	
     // -------------------------------------------------------------
 
 	// 4. Evento do botão de confirmar seleção dentro do modal (Validando pelo idSistema)
@@ -417,9 +445,9 @@ function atualizarControlesPaginacao(totalItens, totalPaginas) {
     if (btnProx) btnProx.disabled = paginaAtualTransportadora >= totalPaginas;
 }
 
-window.selecionarTransportadora = function(id, nome) {
+window.selecionarTransportadora = function(id, nomeFantasia) {
     document.getElementById("transportadoraId").value = id;
-    document.getElementById("transportadoraNome").value = nome;
+    document.getElementById("transportadoraNome").value = nomeFantasia;
 
     let sugestoes = document.getElementById("sugestoesTransportadora");
     if (sugestoes) sugestoes.style.display = "none";
@@ -429,20 +457,122 @@ window.selecionarTransportadora = function(id, nome) {
         let modal = bootstrap.Modal.getInstance(modalEl);
         if (modal) modal.hide();
     }
+
+    // Pula para o campo de Nota Fiscal automaticamente após selecionar
+    const inputNota = document.getElementById("numeroNota") || document.getElementById("notaFiscal");
+    if (inputNota) inputNota.focus();
 };
 
-// Autocomplete ao digitar direto na barra
+let indiceModalEnvioAtivo = -1;
+
+// Configura o teclado na Modal (Setas e Enter)
+document.addEventListener("DOMContentLoaded", function() {
+    const inputBuscaModal = document.getElementById("inputBuscaTransportadoraModal");
+    if (inputBuscaModal) {
+        inputBuscaModal.addEventListener("keydown", function(e) {
+            const tbody = document.getElementById("tabelaModalTransportadorasBody");
+            if (!tbody) return;
+            const linhas = tbody.querySelectorAll("tr");
+            if (linhas.length === 0) return;
+
+            if (e.key === "ArrowDown") {
+                e.preventDefault();
+                indiceModalEnvioAtivo++;
+                if (indiceModalEnvioAtivo >= linhas.length) indiceModalEnvioAtivo = 0;
+                atualizarDestaqueModalEnvio(linhas);
+            } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                indiceModalEnvioAtivo--;
+                if (indiceModalEnvioAtivo < 0) indiceModalEnvioAtivo = linhas.length - 1;
+                atualizarDestaqueModalEnvio(linhas);
+            } else if (e.key === "Enter") {
+                e.preventDefault();
+                if (indiceModalEnvioAtivo >= 0 && indiceModalEnvioAtivo < linhas.length) {
+                    const btn = linhas[indiceModalEnvioAtivo].querySelector("button");
+                    if (btn) btn.click();
+                } else if (linhas.length === 1) {
+                    const btn = linhas[0].querySelector("button");
+                    if (btn) btn.click();
+                }
+            }
+        });
+    }
+});
+
+function atualizarDestaqueModalEnvio(linhas) {
+    linhas.forEach((tr, idx) => {
+        if (idx === indiceModalEnvioAtivo) {
+            tr.classList.add("table-active", "bg-light");
+            tr.scrollIntoView({ block: "nearest" });
+        } else {
+            tr.classList.remove("table-active", "bg-light");
+        }
+    });
+}
+
+// Renderiza a tabela da Modal filtrando estritamente pelo Nome Fantasia
+function renderizarTabelaTransportadorasModal() {
+    let tbody = document.getElementById("tabelaModalTransportadorasBody");
+    if (!tbody) return;
+    tbody.innerHTML = "";
+    indiceModalEnvioAtivo = -1;
+
+    let filtradas = listaTransportadorasGeral.filter(t => 
+        t.nomeFantasia && t.nomeFantasia.toLowerCase().includes(termoBuscaModalTransportadora)
+    );
+
+    if (filtradas.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-3">Nenhuma transportadora encontrada.</td></tr>`;
+        atualizarControlesPaginacao(0, 1);
+        return;
+    }
+
+    let totalPaginas = Math.ceil(filtradas.length / itensPorPaginaTransportadora);
+    if (paginaAtualTransportadora > totalPaginas) paginaAtualTransportadora = totalPaginas;
+    if (paginaAtualTransportadora < 1) paginaAtualTransportadora = 1;
+
+    let inicio = (paginaAtualTransportadora - 1) * itensPorPaginaTransportadora;
+    let fim = inicio + itensPorPaginaTransportadora;
+    let itensPagina = filtradas.slice(inicio, fim);
+
+    itensPagina.forEach(t => {
+        let tr = document.createElement("tr");
+        const fantasia = t.nomeFantasia || '-';
+        const razao = t.razaoSocial || '';
+        const cnpj = t.cnpj || '-';
+        
+        tr.innerHTML = `
+            <td>${t.idTransportadora}</td>
+            <td>${razao}</td>
+            <td><strong>${fantasia}</strong></td>
+            <td>${cnpj}</td>
+            <td class="text-center">
+                <button type="button" class="btn btn-primary btn-sm px-3" onclick="selecionarTransportadora(${t.idTransportadora}, '${fantasia.replace(/'/g, "\\'")}')">
+                    Selecionar
+                </button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    atualizarControlesPaginacao(filtradas.length, totalPaginas);
+}
+
+// Autocomplete ao digitar direto na barra (Apenas Nome Fantasia + Sem Limite)
+let indiceSugestaoAtivo = -1;
+
 function executarBuscaRapidaDireta(termo) {
     let divSugestoes = document.getElementById("sugestoesTransportadora");
     if (!divSugestoes) return;
 
-    if (termo.length < 2) {
+    if (termo.length < 1) {
         divSugestoes.style.display = "none";
         return;
     }
 
+    // Se estiver vazio, busca todas as transportadoras do servidor sem limite (limite=5000)
     if (listaTransportadorasGeral.length === 0) {
-        fetch(contextPath + "/ConsultaTransportadoraServlet?acao=listarJson")
+        fetch(contextPath + "/ConsultaTransportadoraServlet?acao=listarJson&limite=5000")
             .then(res => res.json())
             .then(data => {
                 listaTransportadorasGeral = data.transportadoras || data || [];
@@ -455,11 +585,13 @@ function executarBuscaRapidaDireta(termo) {
 }
 
 function filtrarEExibirSugestoes(termo, divSugestoes) {
-    let termoLower = termo.toLowerCase();
+    let termoLower = termo.toLowerCase().trim();
+    indiceSugestaoAtivo = -1;
+
+    // Filtra estritamente pelo Nome Fantasia
     let filtradas = listaTransportadorasGeral.filter(t => 
-        (t.razaoSocial && t.razaoSocial.toLowerCase().includes(termoLower)) ||
-        (t.cnpj && t.cnpj.toLowerCase().includes(termoLower))
-    ).slice(0, 5);
+        t.nomeFantasia && t.nomeFantasia.toLowerCase().includes(termoLower)
+    ).slice(0, 10);
 
     divSugestoes.innerHTML = "";
     if (filtradas.length === 0) {
@@ -467,19 +599,75 @@ function filtrarEExibirSugestoes(termo, divSugestoes) {
         return;
     }
 
-    filtradas.forEach(t => {
-        let item = document.createElement("a");
-        item.href = "#";
-        item.className = "dropdown-item small py-2 border-bottom";
-        item.innerHTML = `<b>${t.razaoSocial}</b> <span class="text-muted">(${t.cnpj || 'Sem CNPJ'})</span>`;
-        item.onclick = function(e) {
+    filtradas.forEach((t, index) => {
+        let item = document.createElement("button");
+        item.type = "button";
+        item.className = "list-group-item list-group-item-action py-2 item-sugestao-rapida";
+        item.setAttribute("data-index", index);
+        
+        // Exibe APENAS o Nome Fantasia de forma limpa e em destaque
+        item.innerHTML = `<strong>${t.nomeFantasia}</strong>`;
+        
+        item.onmousedown = function(e) {
             e.preventDefault();
-            selecionarTransportadora(t.idTransportadora, t.razaoSocial);
+            selecionarTransportadora(t.idTransportadora, t.nomeFantasia);
         };
         divSugestoes.appendChild(item);
     });
 
     divSugestoes.style.display = "block";
+}
+// Adiciona suporte a Teclado (Setas e Enter) no input principal de transportadora
+document.addEventListener("DOMContentLoaded", function() {
+    const inputTranspNome = document.getElementById("transportadoraNome");
+    const sugestoes = document.getElementById("sugestoesTransportadora");
+
+    if (inputTranspNome && sugestoes) {
+        inputTranspNome.addEventListener("keydown", function(e) {
+            const botoes = sugestoes.querySelectorAll(".item-sugestao-rapida");
+
+            if (sugestoes.style.display === "block" && botoes.length > 0) {
+                if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    indiceSugestaoAtivo++;
+                    if (indiceSugestaoAtivo >= botoes.length) indiceSugestaoAtivo = 0;
+                    atualizarDestaqueSugestao(botoes);
+                    return;
+                } else if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    indiceSugestaoAtivo--;
+                    if (indiceSugestaoAtivo < 0) indiceSugestaoAtivo = botoes.length - 1;
+                    atualizarDestaqueSugestao(botoes);
+                    return;
+                } else if (e.key === "Enter") {
+                    e.preventDefault();
+                    if (indiceSugestaoAtivo >= 0 && indiceSugestaoAtivo < botoes.length) {
+                        botoes[indiceSugestaoAtivo].onmousedown(new MouseEvent("mousedown"));
+                    } else if (botoes.length === 1) {
+                        botoes[0].onmousedown(new MouseEvent("mousedown"));
+                    }
+                    return;
+                }
+            }
+
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const inputNota = document.getElementById("numeroNota") || document.getElementById("notaFiscal");
+                if (inputNota) inputNota.focus();
+            }
+        });
+    }
+});
+
+function atualizarDestaqueSugestao(botoes) {
+    botoes.forEach((btn, idx) => {
+        if (idx === indiceSugestaoAtivo) {
+            btn.classList.add("active");
+            btn.scrollIntoView({ block: "nearest" });
+        } else {
+            btn.classList.remove("active");
+        }
+    });
 }
 
 // Função para buscar filiais e popular os selects de origem e destino

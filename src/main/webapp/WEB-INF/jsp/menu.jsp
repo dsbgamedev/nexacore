@@ -48,9 +48,9 @@
                         <p class="text-muted mb-0">Bem-vindo ao NexaCore. Aqui você tem uma visão geral do sistema e acesso rápido às funcionalidades.</p>
                     </div>
                     <div class="text-end text-muted small">
-                        <div><i class="bi bi-calendar-event me-1"></i> Terça-feira, 19 de Agosto de 2026</div>
-                        <div><i class="bi bi-clock me-1"></i> 10:45</div>
-                    </div>
+					    <div><i class="bi bi-calendar-event me-1"></i> <span id="dashboard-data-extenso">--</span></div>
+					    <div><i class="bi bi-clock me-1"></i> <span id="dashboard-hora-atual">--:--:--</span></div>
+					</div>
                 </div>
             </div>
 
@@ -481,6 +481,15 @@
     <script src="${pageContext.request.contextPath}/assets/js/global-branding.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+	    window.NEXACORE_ALERTAS_TAREFAS = {
+	        ctx: "<%=ctx%>",
+	        chamadosVencidos: ${empty totalChamadosVencidos ? 0 : totalChamadosVencidos},
+	        aguardandoRecebimento: ${empty totalAguardandoRecebimento ? 0 : totalAguardandoRecebimento},
+	        pendentesChamado: ${empty totalPendentesChamado ? 0 : totalPendentesChamado},
+	        emTransito: ${empty totalEmTransito ? 0 : totalEmTransito}
+	    };
+	</script>
     <script src="<%=ctx%>/assets/js/menu.js"></script>
     <script src="${pageContext.request.contextPath}/assets/js/modal-service.js"></script>
     

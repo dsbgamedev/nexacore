@@ -5,6 +5,7 @@ import dao.ProdutoDAO;
 import dto.ConfiguracaoCampoDTO;
 import model.TipoProduto;
 import model.Usuario;
+import util.AppConfig;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
@@ -45,7 +46,7 @@ public class ProdutoServlet extends HttpServlet {
      */
     private String obterDiretorioUpload(ProdutoDTO produto) {
         String pastaTipo = "Geral";
-        
+
         if (produto.getNomeTipo() != null && !produto.getNomeTipo().trim().isEmpty()) {
             pastaTipo = produto.getNomeTipo().trim();
         } else if (produto.getTipoId() > 0) {
@@ -54,14 +55,18 @@ public class ProdutoServlet extends HttpServlet {
                 pastaTipo = nomeTipoDoBanco.trim();
             }
         }
-        
+
         // Remove caracteres especiais ou acentos inadequados para nomes de pastas Windows
         pastaTipo = pastaTipo.replaceAll("[^a-zA-Z0-9-_áàâãéèêíóôõúçÁÀÂÃÉÈÊÍÓÔÕÚÇ ]", "").trim();
         if (pastaTipo.isEmpty()) {
             pastaTipo = "Geral";
         }
 
-        return "C:\\uploads_nexacore\\" + pastaTipo + "\\";
+        String baseUploadDir = AppConfig.getUploadDir();
+        if (!baseUploadDir.endsWith(java.io.File.separator)) {
+            baseUploadDir += java.io.File.separator;
+        }
+        return baseUploadDir + pastaTipo + java.io.File.separator;
     }
 
     protected void doGet(HttpServletRequest request, HttpServletResponse response) 

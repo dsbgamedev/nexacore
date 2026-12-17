@@ -4,6 +4,16 @@ let direcaoAsc = true;
 let paginaAtual = 1;
 const itensPorPagina = 15;
 
+function getContextPathConsultaProduto() {
+    if (typeof window.APP_CONTEXT_PATH === 'string') return window.APP_CONTEXT_PATH.replace(/\/+$/, '');
+    const attr = document.body?.dataset?.appContextPath || document.body?.dataset?.contextPath;
+    if (attr !== undefined) return attr.replace(/\/+$/, '');
+
+    const path = window.location.pathname;
+    const match = path.match(/^\/([^\/]+)\/(?:[A-Za-z0-9_-]*Servlet|api\/|WEB-INF\/)/);
+    return match ? `/${match[1]}` : '';
+}
+
 document.addEventListener("DOMContentLoaded", function() {
     carregarFiltros().then(() => {
         // Define o filtro de situação como "Ativo" por padrão ao abrir a página
@@ -11,11 +21,11 @@ document.addEventListener("DOMContentLoaded", function() {
         if (selectAtivo) {
             selectAtivo.value = "true";
         }
-        
+
         // Carrega os produtos ativos automaticamente logo na abertura
         pesquisarProdutos();
     });
-    
+
     const btnPesquisar = document.querySelector('.btn-primary');
     if (btnPesquisar) {
         btnPesquisar.addEventListener('click', pesquisarProdutos);
@@ -31,12 +41,18 @@ async function carregarFiltros() {
     if (selTipo) selTipo.innerHTML = '<option value="">Selecione...</option><option value="TODOS">Todos</option>';
     if (selMarca) selMarca.innerHTML = '<option value="">Selecione...</option><option value="TODOS">Todos</option>';
 
+    const ctx = getContextPathConsultaProduto();
+
     try {
         const [resTipos, resMarcas] = await Promise.all([
-            fetch('/nexacore/api/produtos/listar-tipos'),
-            fetch('/nexacore/api/produtos/listar-marcas')
+            fetch(`${ctx}/api/produtos/listar-tipos`),
+            fetch(`${ctx}/api/produtos/listar-marcas`)
         ]);
-        
+
+        if (!resTipos.ok || !resMarcas.ok) {
+            throw new Error(`Falha ao buscar filtros (${resTipos.status} / ${resMarcas.status})`);
+        }
+
         const tipos = await resTipos.json();
         const marcas = await resMarcas.json();
 
@@ -49,12 +65,12 @@ async function carregarFiltros() {
                 }
             });
         }
-        
+
         if (selMarca && Array.isArray(marcas)) {
             marcas.forEach(m => {
                 const id = m.marcaId || m.idMarca || m.id_marca || m.id;
                 const nome = m.nomeMarca || m.nome_marca || m.nome || m.descricao;
-                
+
                 if (id !== undefined && nome) {
                     selMarca.innerHTML += `<option value="${id}">${nome}</option>`;
                 }
@@ -119,7 +135,7 @@ async function executarPesquisaServidor() {
     const buscaGlobal = document.getElementById('busca-global') ? document.getElementById('busca-global').value.trim() : '';
 
     const algumFiltroPreenchido = sku !== '' || marcaId !== '' || tipoId !== '' || modelo !== '' || ativo !== '' || buscaGlobal !== '';
-    
+
     if (!algumFiltroPreenchido) {
         produtosGlobais = [];
         tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted">Utilize os filtros acima ou a busca global para consultar os produtos.</td></tr>';
@@ -138,8 +154,10 @@ async function executarPesquisaServidor() {
         busca: buscaGlobal
     });
 
+    const ctx = getContextPathConsultaProduto();
+
     try {
-        const response = await fetch(`/nexacore/api/produtos/consultar?${params.toString()}`);
+        const response = await fetch(`${ctx}/api/produtos/consultar?${params.toString()}`);
         if (!response.ok) throw new Error(`Erro no servidor: ${response.status}`);
 
         const data = await response.json();
@@ -161,10 +179,10 @@ function mudarPagina(pagina) {
 
 function ordenarTabela(coluna) {
     if (colunaAtual === coluna) {
-        direcaoAsc = !direcaoAsc; 
+        direcaoAsc = !direcaoAsc;
     } else {
         colunaAtual = coluna;
-        direcaoAsc = true; 
+        direcaoAsc = true;
     }
 
     document.querySelectorAll('thead th i[id^="sort-"]').forEach(icon => {
@@ -228,6 +246,7 @@ function renderizarTabela() {
     const inicio = (paginaAtual - 1) * itensPorPagina;
     const fim = inicio + itensPorPagina;
     const produtosLimitados = produtosGlobais.slice(inicio, fim);
+    const ctx = getContextPathConsultaProduto();
 
     produtosLimitados.forEach(p => {
         let botoesAcao = `
@@ -236,12 +255,12 @@ function renderizarTabela() {
                     <i class="fas fa-search"></i>
                 </button>`;
 
-				if (typeof usuarioPodeEditar !== 'undefined' && usuarioPodeEditar) {
-		            botoesAcao += `
-		                <a href="/nexacore/ProdutoServlet?id=${p.id}&autorizado=true" class="btn btn-sm btn-outline-primary" title="Editar">
-		                    <i class="fas fa-pen"></i>
-		                </a>`;
-		        }
+        if (typeof usuarioPodeEditar !== 'undefined' && usuarioPodeEditar) {
+            botoesAcao += `
+                <a href="${ctx}/ProdutoServlet?id=${p.id}&autorizado=true" class="btn btn-sm btn-outline-primary" title="Editar">
+                    <i class="fas fa-pen"></i>
+                </a>`;
+        }
 
         if (typeof usuarioPodeExcluir !== 'undefined' && usuarioPodeExcluir) {
             botoesAcao += `
@@ -278,7 +297,7 @@ function renderizarTabela() {
 function renderizarPaginacao(totalRegistros) {
     const infoDiv = document.getElementById('paginacao-info');
     const ulPaginacao = document.getElementById('paginacao-numeros');
-    
+
     if (!infoDiv || !ulPaginacao) return;
 
     if (totalRegistros === 0) {
@@ -315,12 +334,12 @@ function renderizarPaginacao(totalRegistros) {
         }
     }
 
-	for (let i = inicioPagina; i <= fimPagina; i++) {
-	        const isActive = i === paginaAtual;
-	        html += `<li class="page-item ${isActive ? 'active' : ''}">
-	            <button class="page-link ${isActive ? 'bg-primary text-white border-primary' : ''}" onclick="mudarPagina(${i})">${i}</button>
-	        </li>`;
-	    }
+    for (let i = inicioPagina; i <= fimPagina; i++) {
+        const isActive = i === paginaAtual;
+        html += `<li class="page-item ${isActive ? 'active' : ''}">
+            <button class="page-link ${isActive ? 'bg-primary text-white border-primary' : ''}" onclick="mudarPagina(${i})">${i}</button>
+        </li>`;
+    }
 
     if (fimPagina < totalPaginas) {
         if (fimPagina < totalPaginas - 1) {
@@ -345,10 +364,10 @@ function renderizarPaginacao(totalRegistros) {
 function limparFiltros() {
     document.querySelectorAll('.card .row input').forEach(el => el.value = '');
     document.querySelectorAll('.card .row select').forEach(el => el.selectedIndex = 0);
-    
+
     const buscaGlobal = document.getElementById('busca-global');
     if (buscaGlobal) buscaGlobal.value = '';
-    
+
     produtosGlobais = [];
     const tbody = document.getElementById('tabela-produtos');
     if (tbody) {
@@ -359,7 +378,7 @@ function limparFiltros() {
 
 async function confirmarExclusaoProduto(id) {
     const confirmado = await ModalService.confirm(
-        "Confirmar Exclusão", 
+        "Confirmar Exclusão",
         "Deseja realmente excluir este produto? Esta ação não poderá ser desfeita."
     );
     if (confirmado) {
@@ -368,8 +387,9 @@ async function confirmarExclusaoProduto(id) {
 }
 
 async function executarExclusaoProduto(id) {
+    const ctx = getContextPathConsultaProduto();
     try {
-        const response = await fetch(`/nexacore/api/produtos/excluir?id=${id}`, {
+        const response = await fetch(`${ctx}/api/produtos/excluir?id=${id}`, {
             method: 'DELETE'
         });
         const result = await response.json();
@@ -387,8 +407,9 @@ async function executarExclusaoProduto(id) {
 }
 
 async function visualizarDetalhesProduto(id) {
+    const ctx = getContextPathConsultaProduto();
     try {
-        const response = await fetch(`/nexacore/api/produtos/buscar?id=${id}`);
+        const response = await fetch(`${ctx}/api/produtos/buscar?id=${id}`);
         if (!response.ok) throw new Error("Erro ao buscar detalhes no servidor.");
 
         const produto = await response.json();
@@ -397,11 +418,11 @@ async function visualizarDetalhesProduto(id) {
         if (produto.modelo) {
             descricaoCompleta += `, Modelo: ${produto.modelo}`;
         }
-        
+
         if (produto.atributos && produto.atributos.length > 0) {
             produto.atributos.forEach((attr) => {
                 let nomeAttr = attr.nomeAtributo || attr.nome_atributo || attr.nome || attr.descricao;
-                
+
                 if (!nomeAttr || nomeAttr.trim() === '') {
                     nomeAttr = `Atributo ${attr.idAtributo || ''}`.trim();
                 }
@@ -415,8 +436,8 @@ async function visualizarDetalhesProduto(id) {
         const conteudoHtml = `
             <p><strong>Código (SKU):</strong> ${produto.sku || '-'}</p>
             <p><strong>Tipo:</strong> ${produto.nomeTipo || '-'}</p>
-			<p><strong>Categoria:</strong> ${produto.nomeCategoria || '-'}</p>      
-            <p><strong>Fabricante:</strong> ${produto.nomeFabricante || '-'}</p>    
+            <p><strong>Categoria:</strong> ${produto.nomeCategoria || '-'}</p>
+            <p><strong>Fabricante:</strong> ${produto.nomeFabricante || '-'}</p>
             <p><strong>Marca:</strong> ${produto.nomeMarca || produto.marca || '-'}</p>
             <p><strong>Modelo:</strong> ${produto.modelo || '-'}</p>
             <p><strong>Descrição Resumida:</strong> ${produto.descricaoResumida || '-'}</p>

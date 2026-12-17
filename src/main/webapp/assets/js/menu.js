@@ -2,16 +2,47 @@
 // FUNÇÕES GLOBAIS (Devem ficar fora do DOMContentLoaded)
 // ==========================================================
 
-// Função para expandir e recolher as categorias do menu lateral (Accordion)
+const REGRAS_TAREFAS = [
+    {
+        chave: 'chamadosVencidos',
+        titulo: (qtd) => `${qtd} manutenção(ões) vencida(s)`,
+        descricao: 'Chamados com prazo ultrapassado exigem atenção',
+        icone: 'bi-calendar-x text-danger',
+        rota: '/ConsultaChamadosServlet'
+    },
+    {
+        chave: 'aguardandoRecebimento',
+        titulo: (qtd) => `${qtd} movimentação(ões) para receber`,
+        descricao: 'Confirmar recebimento na filial ativa',
+        icone: 'bi-box-arrow-down text-info',
+        rota: '/RecebimentoServlet'
+    },
+    {
+        chave: 'pendentesChamado',
+        titulo: (qtd) => `${qtd} equipamento(s) pendente(s) de chamado`,
+        descricao: 'Abrir chamado de manutenção',
+        icone: 'bi-tools text-warning',
+        rota: '/ManutencaoServlet'
+    },
+    {
+        chave: 'emTransito',
+        titulo: (qtd) => `${qtd} equipamento(s) em trânsito`,
+        descricao: 'Acompanhar envios em andamento',
+        icone: 'bi-truck text-primary',
+        rota: '/ConsultaEnvioServlet'
+    }
+];
+
 function toggleSidebarMenu(element) {
     const group = element.closest('.sidebar-dropdown-group');
-    group.classList.toggle('collapsed');
+    if (group) {
+        group.classList.toggle('collapsed');
+    }
 }
 
 function abrirModalDetalhesChamado(idChamado) {
     const APP_CONTEXT_PATH = document.body.dataset.appContextPath || '';
 
-    // Se a lista global de chamados já estiver carregada no menu, busca nela
     if (typeof listaChamadosGlobal !== 'undefined' && listaChamadosGlobal.length > 0) {
         const chamado = listaChamadosGlobal.find(c => c.idChamado === idChamado);
         if (chamado) {
@@ -20,7 +51,6 @@ function abrirModalDetalhesChamado(idChamado) {
         }
     }
 
-    // Caso contrário, busca via API da mesma forma que a tela de consulta faz
     fetch(APP_CONTEXT_PATH + '/api/manutencoes/listar')
         .then(res => res.json())
         .then(lista => {
@@ -28,12 +58,10 @@ function abrirModalDetalhesChamado(idChamado) {
                 const chamado = lista.find(c => c.idChamado === idChamado);
                 if (chamado) {
                     abrirModalGerenciarNoDashboard(chamado);
+                } else if (typeof Swal !== 'undefined') {
+                    Swal.fire('Atenção', 'Chamado não encontrado.', 'warning');
                 } else {
-                    if (typeof Swal !== 'undefined') {
-                        Swal.fire('Atenção', 'Chamado não encontrado.', 'warning');
-                    } else {
-                        alert('Chamado não encontrado.');
-                    }
+                    alert('Chamado não encontrado.');
                 }
             }
         })
@@ -47,8 +75,91 @@ function abrirModalDetalhesChamado(idChamado) {
         });
 }
 
+function iniciarRelogioTempoReal() {
+    const atualizar = () => {
+        const agora = new Date();
+
+        const dataHoraFormatada = new Intl.DateTimeFormat('pt-BR', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+        }).format(agora);
+
+        const elTopbar = document.getElementById('topbar-data-hora');
+        if (elTopbar) elTopbar.textContent = dataHoraFormatada;
+
+        const elDashHora = document.getElementById('dashboard-hora-atual');
+        if (elDashHora) {
+            elDashHora.textContent = new Intl.DateTimeFormat('pt-BR', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            }).format(agora);
+        }
+
+        const elDashData = document.getElementById('dashboard-data-extenso');
+        if (elDashData) {
+            const extenso = new Intl.DateTimeFormat('pt-BR', {
+                weekday: 'long',
+                day: '2-digit',
+                month: 'long',
+                year: 'numeric'
+            }).format(agora);
+            elDashData.textContent = extenso.charAt(0).toUpperCase() + extenso.slice(1);
+        }
+    };
+
+    atualizar();
+    setInterval(atualizar, 1000);
+}
+
+function renderizarAlertasTarefas() {
+    const cfg = window.NEXACORE_ALERTAS_TAREFAS || {};
+    const ctx = cfg.ctx || document.body.dataset.appContextPath || '';
+
+    const tarefas = REGRAS_TAREFAS
+        .map(regra => ({ ...regra, qtd: Number(cfg[regra.chave] || 0) }))
+        .filter(item => item.qtd > 0)
+        .map(item => ({
+            titulo: item.titulo(item.qtd),
+            descricao: item.descricao,
+            icone: item.icone,
+            url: `${ctx}${item.rota}`
+        }));
+
+    const total = tarefas.length;
+    const badge = document.getElementById('badge-alertas-tarefas');
+    const resumo = document.getElementById('resumo-alertas-tarefas');
+    const lista = document.getElementById('lista-alertas-tarefas');
+
+    if (badge) {
+        badge.textContent = total;
+        badge.style.display = total > 0 ? '' : 'none';
+    }
+    if (resumo) resumo.textContent = total;
+
+    if (!lista) return;
+
+    if (total === 0) {
+        lista.innerHTML = '<div class="text-center text-muted py-3">Nenhuma tarefa a fazer no momento.</div>';
+        return;
+    }
+
+    lista.innerHTML = tarefas.map(t => `
+        <a href="${t.url}" class="list-group-item list-group-item-action d-flex align-items-start gap-2 py-2">
+            <i class="bi ${t.icone} fs-6 mt-1"></i>
+            <div>
+                <div class="fw-semibold">${t.titulo}</div>
+                <div class="text-muted" style="font-size: 0.78rem;">${t.descricao}</div>
+            </div>
+        </a>
+    `).join('');
+}
+
 function abrirModalGerenciarNoDashboard(chamado) {
-    // Preenche os campos do modal com os IDs corretos do menu.jsp
     const modalId = document.getElementById('modalIdChamado');
     if (modalId) modalId.value = chamado.idChamado;
 
@@ -76,7 +187,6 @@ function abrirModalGerenciarNoDashboard(chamado) {
     const solInput = document.getElementById('modalSolucao');
     if (solInput) solInput.value = chamado.solucaoRealizada || '';
 
-    // Abre o modal do Bootstrap
     const modalElement = document.getElementById('modalGerenciarChamado');
     if (modalElement) {
         const meuModal = new bootstrap.Modal(modalElement);
@@ -84,23 +194,21 @@ function abrirModalGerenciarNoDashboard(chamado) {
     }
 }
 
-// ==========================================================
-// FUNÇÃO DE RECOLHER / EXPANDIR A SIDEBAR (ESTILO OUTLOOK)
-// ==========================================================
 function toggleSidebar() {
     const sidebar = document.getElementById('sidebar');
     const body = document.body;
-    
-    sidebar.classList.toggle('sidebar-collapsed');
-    body.classList.toggle('sidebar-is-collapsed');
-    
-    // Salva o estado atual no navegador para persistir entre as telas
-    const isCollapsed = sidebar.classList.contains('sidebar-collapsed');
+
+    if (sidebar) sidebar.classList.toggle('sidebar-collapsed');
+    if (body) body.classList.toggle('sidebar-is-collapsed');
+
+    const isCollapsed = sidebar ? sidebar.classList.contains('sidebar-collapsed') : false;
     localStorage.setItem('nexacore_sidebar_collapsed', isCollapsed);
 }
 
-// Restaura o estado salvo ao carregar qualquer página do sistema
-document.addEventListener("DOMContentLoaded", function() {
+// ==========================================================
+// EVENTOS EXECUTADOS APÓS O CARREGAMENTO DA PÁGINA
+// ==========================================================
+document.addEventListener('DOMContentLoaded', () => {
     const isCollapsed = localStorage.getItem('nexacore_sidebar_collapsed') === 'true';
     if (isCollapsed) {
         const sidebar = document.getElementById('sidebar');
@@ -109,13 +217,10 @@ document.addEventListener("DOMContentLoaded", function() {
             document.body.classList.add('sidebar-is-collapsed');
         }
     }
-});
 
+    iniciarRelogioTempoReal();
+    renderizarAlertasTarefas();
 
-// ==========================================================
-// EVENTOS EXECUTADOS APÓS O CARREGAMENTO DA PÁGINA
-// ==========================================================
-document.addEventListener('DOMContentLoaded', () => {
     if (typeof window.initGlobalBranding === 'function') {
         window.initGlobalBranding();
     } else {
@@ -127,10 +232,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function displayInlineMessage(message, type) {
         if (!inlineMessageContainer) return;
-        inlineMessageContainer.innerHTML = ''; 
+        inlineMessageContainer.innerHTML = '';
         const p = document.createElement('p');
         p.textContent = message;
-        p.className = 'message ' + type; 
+        p.className = 'message ' + type;
         inlineMessageContainer.appendChild(p);
 
         setTimeout(() => {
@@ -147,7 +252,6 @@ document.addEventListener('DOMContentLoaded', () => {
         displayInlineMessage(sessionMessage, 'warning');
     }
 
-    // Seletor de Unidade Ativa via AJAX
     const selectUnidade = document.getElementById('selectUnidadeAtiva');
     if (selectUnidade) {
         selectUnidade.addEventListener('change', function() {
@@ -171,12 +275,10 @@ document.addEventListener('DOMContentLoaded', () => {
             .then(response => {
                 if (response.ok) {
                     window.location.reload(true);
+                } else if (typeof Swal !== 'undefined') {
+                    Swal.fire('Erro', 'Não foi possível trocar a unidade.', 'error');
                 } else {
-                    if (typeof Swal !== 'undefined') {
-                        Swal.fire('Erro', 'Não foi possível trocar a unidade.', 'error');
-                    } else {
-                        alert('Erro ao trocar unidade.');
-                    }
+                    alert('Erro ao trocar unidade.');
                 }
             })
             .catch(error => {
@@ -186,7 +288,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-	// --- Tratamento Global e Dinâmico de Erros via URL ---
     const urlParams = new URLSearchParams(window.location.search);
     const erroParam = urlParams.get('erro');
 
@@ -203,12 +304,11 @@ document.addEventListener('DOMContentLoaded', () => {
             } else if (erroParam === 'sem_permissao_empresa') {
                 mensagem = "Acesso negado! Apenas Super Administradores podem acessar o módulo de empresas.";
             }
-        } 
-        else if (erroParam === 'custom' && urlParams.has('msg')) {
+        } else if (erroParam === 'custom' && urlParams.has('msg')) {
             mensagem = decodeURIComponent(urlParams.get('msg').replace(/\+/g, ' '));
         }
 
-		setTimeout(() => {
+        setTimeout(() => {
             if (typeof ModalService !== 'undefined') {
                 ModalService.error("Atenção", mensagem).then(() => {
                     const novaUrl = window.location.pathname;
@@ -222,7 +322,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 300);
     }
 
-    // Formatar datas no padrão yyyy-mm-dd para dd/mm/aaaa em elementos com a classe .data-formatavel
     document.querySelectorAll('.data-formatavel').forEach(td => {
         const textoOriginal = td.textContent.trim();
         if (textoOriginal && textoOriginal.length >= 10) {
@@ -233,30 +332,4 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
     });
-
-    // --- Carregamento Assíncrono do Dashboard via API ---
-    fetch(`${APP_CONTEXT_PATH}/api/dashboard`)
-        .then(response => {
-            if (!response.ok) {
-                throw new Error('Erro ao carregar dados do dashboard');
-            }
-            return response.json();
-        })
-        .then(data => {
-            const elTransito = document.getElementById('totalEmTransito');
-            if (elTransito) elTransito.textContent = data.totalEmTransito ?? 0;
-
-            const elHoje = document.getElementById('totalRecebidosHoje');
-            if (elHoje) elHoje.textContent = data.totalRecebidosHoje ?? 0;
-
-            const elAguardando = document.getElementById('totalAguardandoRecebimento');
-            if (elAguardando) elAguardando.textContent = data.totalAguardandoRecebimento ?? 0;
-
-            if (Array.isArray(data.listaMovimentacoesRecentes) && data.listaMovimentacoesRecentes.length > 0) {
-                window.listaMovimentacoesGlobal = data.listaMovimentacoesRecentes;
-            }
-        })
-        .catch(error => {
-            console.error('Aviso de performance/API:', error);
-        });
 });

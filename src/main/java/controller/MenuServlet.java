@@ -136,6 +136,11 @@ public class MenuServlet extends HttpServlet {
         request.setAttribute("listaEquipamentosEmManutencao", dados.listaEquipamentosEmManutencao);
         request.setAttribute("totalEquipamentos", dados.totalEquipamentos);
         request.setAttribute("totalAtivos", dados.totalAtivos);
+        int pendentesChamado = (dados.listaEquipamentosEmManutencao != null) ? dados.listaEquipamentosEmManutencao.size() : 0;
+        request.setAttribute("totalPendentesChamado", pendentesChamado);
+        request.setAttribute("totalAguardandoRecebimento", dados.totalAguardandoRecebimento);
+        request.setAttribute("totalChamadosVencidos", dados.totalChamadosVencidos);
+        request.setAttribute("totalEmTransito", dados.totalEmTransito);
 
         System.out.println("[PERFORMANCE] TEMPO TOTAL GERAL DO SERVLET (OTIMIZADO): " + (System.currentTimeMillis() - tempoInicioGeral) + "ms");
         

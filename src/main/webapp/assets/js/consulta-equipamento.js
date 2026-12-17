@@ -1,67 +1,127 @@
 // Armazena os equipamentos selecionados para envio (Chave: idEquipamento, Valor: Objeto do Equipamento)
 let equipamentosSelecionadosMap = new Map();
-// Variável global para armazenar os dados correntes da tabela e permitir a ordenação
+// Variável global para armazenar os dados correntes da tabela e permitir a ordenação/filtro
 let listaGlobalEquipamentos = [];
+let listaBaseEquipamentos = [];
 let colunaAtualOrdenacao = '';
 let ordemCrescente = true;
+let paginaAtual = 1;
+const itensPorPagina = 15;
 
-document.addEventListener("DOMContentLoaded", function() {
-	    // 1. Declaração antecipada do elemento de busca global
-	    const inputBuscaGlobal = document.getElementById("busca-global");
+function normalizarTextoBusca(valor) {
+    if (valor === null || valor === undefined) return '';
+    return String(valor)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+}
 
-	    // Adiciona o evento de input (com debounce) para busca em tempo real
-	    if (inputBuscaGlobal) {
-	        let timerBusca;
-	        inputBuscaGlobal.addEventListener("input", function() {
-	            clearTimeout(timerBusca);
-	            timerBusca = setTimeout(() => {
-	                if (typeof pesquisarEquipamentos === 'function') {
-	                    pesquisarEquipamentos();
-	                }
-	            }, 300);
-	        });
+function resolverContextPathDetalhes() {
+    if (typeof contextPath !== 'undefined' && typeof contextPath === 'string') {
+        return contextPath.replace(/\/+$/, '');
+    }
+    if (typeof window.APP_CONTEXT_PATH === 'string') {
+        return window.APP_CONTEXT_PATH.replace(/\/+$/, '');
+    }
+    const attr = document.body?.dataset?.appContextPath || document.body?.dataset?.contextPath;
+    if (attr !== undefined) {
+        return attr.replace(/\/+$/, '');
+    }
+    const path = window.location.pathname;
+    const match = path.match(/^\/([^\/]+)\/(?:[A-Za-z0-9_-]*Servlet|api\/|WEB-INF\/)/);
+    return match ? `/${match[1]}` : '';
+}
 
-	        // Permite disparar a busca global pressionando "Enter" no campo
-	        inputBuscaGlobal.addEventListener("keypress", function(e) {
-	            if (e.key === 'Enter') {
-	                e.preventDefault();
-	                if (typeof pesquisarEquipamentos === 'function') {
-	                    pesquisarEquipamentos();
-	                }
-	            }
-	        });
-	    }
+function aplicarFiltroLocalColunas(lista, termoBusca) {
+    const termo = normalizarTextoBusca(termoBusca);
+    if (!termo) return [...lista];
 
-	    // Adiciona o evento de clique no botão da lupa da busca global
-	    const btnBuscaGlobal = document.getElementById("btn-busca-global");
-	    if (btnBuscaGlobal) {
-	        btnBuscaGlobal.addEventListener("click", function() {
-	            if (typeof pesquisarEquipamentos === 'function') {
-	                pesquisarEquipamentos();
-	            }
-	        });
-	    }
-	
-	// 1. Definir a data de hoje por padrão (caso exista na tela)
+    return lista.filter(eq => {
+        const campos = [
+            eq.idSistema,
+            eq.patrimonio,
+            eq._produtoNormalizado,
+            eq.codigoCatalogo,
+            eq.idProduto,
+            eq.produtoNome,
+            eq.nomeIdentificador,
+            eq._origemNormalizada,
+            eq.origemNome,
+            eq.origemCodigo,
+            eq.usuarioAtual,
+            eq._departamentoNormalizado,
+            eq.nomeDepartamento,
+            eq.statusAtual,
+            eq.statusNome,
+            eq.situacaoAtual,
+            eq.situacaoNome,
+            eq.numeroSerie
+        ];
+        return campos.some(campo => normalizarTextoBusca(campo).includes(termo));
+    });
+}
+
+document.addEventListener("DOMContentLoaded", async function() {
+    const inputBuscaGlobal = document.getElementById("busca-global");
+
+    if (inputBuscaGlobal) {
+        let timerBusca;
+        inputBuscaGlobal.addEventListener("input", function() {
+            clearTimeout(timerBusca);
+            timerBusca = setTimeout(() => {
+                paginaAtual = 1;
+                if (listaBaseEquipamentos.length > 0) {
+                    listaGlobalEquipamentos = aplicarFiltroLocalColunas(listaBaseEquipamentos, inputBuscaGlobal.value);
+                    renderizarTabelaEquipamentos(listaGlobalEquipamentos);
+                } else if (typeof pesquisarEquipamentos === 'function') {
+                    pesquisarEquipamentos();
+                }
+            }, 250);
+        });
+
+        inputBuscaGlobal.addEventListener("keypress", function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                paginaAtual = 1;
+                if (typeof pesquisarEquipamentos === 'function') {
+                    pesquisarEquipamentos();
+                }
+            }
+        });
+    }
+
+    const btnBuscaGlobal = document.getElementById("btn-busca-global");
+    if (btnBuscaGlobal) {
+        btnBuscaGlobal.addEventListener("click", function() {
+            paginaAtual = 1;
+            if (typeof pesquisarEquipamentos === 'function') {
+                pesquisarEquipamentos();
+            }
+        });
+    }
+
+    // 1. Definir a data de hoje por padrão (caso exista na tela)
     const hoje = new Date().toISOString().split('T')[0];
     const inputDataEnvio = document.getElementById("dataEnvio");
     if (inputDataEnvio) {
         inputDataEnvio.value = hoje;
     }
-	
-    // 2. Carregar os selects de Filtros da Tela de Consulta dinamicamente
-    carregarFiltroFiliais();
-    carregarFiltroDepartamentos();
-    carregarFiltroStatus();
-    carregarFiltroSituacao();
-	// Chame a função aqui para carregar as opções assim que a página abrir
-	carregarFiltroTipoProduto();
 
-    // Executa a pesquisa inicial para popular a tabela com todos os registros
+    // 2. Carregar os selects de Filtros da Tela de Consulta dinamicamente antes da pesquisa inicial
+    await Promise.all([
+        carregarFiltroFiliais(),
+        carregarFiltroDepartamentos(),
+        carregarFiltroStatus(),
+        carregarFiltroSituacao(),
+        carregarFiltroTipoProduto()
+    ]);
+
+    // Executa a pesquisa inicial já com "Todos" selecionado em Origem (Filial)
     if (typeof pesquisarEquipamentos === 'function') {
         pesquisarEquipamentos();
     }
-		
+
     // 3. Evento do botão que abre o modal de seleção de equipamentos
     const btnAbrirModal = document.getElementById("btnAbrirModalEquipamentos");
     if (btnAbrirModal) {
@@ -74,84 +134,84 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
-	// 4. Evento do botão de confirmar seleção dentro do modal (Validando pelo idSistema)
-	const btnConfirmarSelecao = document.getElementById("btnConfirmarSelecao");
-	if (btnConfirmarSelecao) {
-	    btnConfirmarSelecao.addEventListener("click", function() {
-	        const checks = document.querySelectorAll(".check-equip:checked");
-	        let itensDuplicados = [];
-	        let primeiraFilialEquipamento = null;
+    // 4. Evento do botão de confirmar seleção dentro do modal (Validando pelo idSistema)
+    const btnConfirmarSelecao = document.getElementById("btnConfirmarSelecao");
+    if (btnConfirmarSelecao) {
+        btnConfirmarSelecao.addEventListener("click", function() {
+            const checks = document.querySelectorAll(".check-equip:checked");
+            let itensDuplicados = [];
+            let primeiraFilialEquipamento = null;
 
-	        if (equipamentosSelecionadosMap.size > 0) {
-	            const primeiroItem = Array.from(equipamentosSelecionadosMap.values())[0];
-	            primeiraFilialEquipamento = primeiroItem.filialIdPadrao;
-	        }
+            if (equipamentosSelecionadosMap.size > 0) {
+                const primeiroItem = Array.from(equipamentosSelecionadosMap.values())[0];
+                primeiraFilialEquipamento = primeiroItem.filialIdPadrao;
+            }
 
-	        checks.forEach(chk => {
-	            const eq = JSON.parse(chk.getAttribute("data-json"));
-	            
-	            let filialEq = eq.origemCodigo || eq.idFilialOrigem || eq.filialId || eq.empresaId || eq.idFilial || eq.idEmpresa;
-	            eq.filialIdPadrao = filialEq;
+            checks.forEach(chk => {
+                const eq = JSON.parse(chk.getAttribute("data-json"));
+                let filialEq = eq.origemCodigo || eq.idFilialOrigem || eq.filialId || eq.empresaId || eq.idFilial || eq.idEmpresa;
+                eq.filialIdPadrao = filialEq;
 
-	            if (primeiraFilialEquipamento && filialEq && primeiraFilialEquipamento !== filialEq) {
-	                return; 
-	            }
+                if (primeiraFilialEquipamento && filialEq && primeiraFilialEquipamento !== filialEq) {
+                    return;
+                }
 
-	            if (!primeiraFilialEquipamento) {
-	                primeiraFilialEquipamento = filialEq;
-	            }
+                if (!primeiraFilialEquipamento) {
+                    primeiraFilialEquipamento = filialEq;
+                }
 
-	            let jaExiste = Array.from(equipamentosSelecionadosMap.values()).some(
-	                item => item.idSistema === eq.idSistema
-	            );
+                let jaExiste = Array.from(equipamentosSelecionadosMap.values()).some(
+                    item => item.idSistema === eq.idSistema
+                );
 
-	            if (jaExiste) {
-	                itensDuplicados.push(eq.idSistema);
-	            } else {
-	                equipamentosSelecionadosMap.set(eq.idEquipamento, eq);
-	            }
-	        });
+                if (jaExiste) {
+                    itensDuplicados.push(eq.idSistema);
+                } else {
+                    equipamentosSelecionadosMap.set(eq.idEquipamento, eq);
+                }
+            });
 
-	        if (itensDuplicados.length > 0) {
-	            let msg = `O(s) equipamento(s) com o ID de Sistema abaixo já foi(ram) lançado(s) nesta lista de envio:\n\n• ${itensDuplicados.join("\n• ")}`;
-	            if (typeof ModalService !== 'undefined') {
-	                ModalService.warning("Equipamento já adicionado", msg);
-	            } else {
-	                alert(msg);
-	            }
-	        }
+            if (itensDuplicados.length > 0) {
+                let msg = `O(s) equipamento(s) com o ID de Sistema abaixo já foi(ram) lançado(s) nesta lista de envio:\n\n• ${itensDuplicados.join("\n• ")}`;
+                if (typeof ModalService !== 'undefined') {
+                    ModalService.warning("Equipamento já adicionado", msg);
+                } else {
+                    alert(msg);
+                }
+            }
 
-	        atualizarTabelaPrincipalItens();
+            atualizarTabelaPrincipalItens();
 
-	        const selectOrigem = document.getElementById("origemId");
-	        if (selectOrigem && primeiraFilialEquipamento) {
-	            for (let i = 0; i < selectOrigem.options.length; i++) {
-	                let optText = selectOrigem.options[i].text;
-	                let optVal = selectOrigem.options[i].value;
-	                
-	                if (optVal == primeiraFilialEquipamento || optText.startsWith(primeiraFilialEquipamento + " -") || optText.includes(primeiraFilialEquipamento)) {
-	                    selectOrigem.selectedIndex = i;
-	                    break;
-	                }
-	            }
-	            
-	            if (selectOrigem.value) {
-	                selectOrigem.disabled = true;
-	                selectOrigem.dispatchEvent(new Event('change'));
-	            }
-	        }
-	        
-	        const modalEl = document.getElementById('modalSelecionarEquipamento');
-	        const modal = bootstrap.Modal.getInstance(modalEl);
-	        if (modal) modal.hide();
-	    });
-	}
+            const selectOrigem = document.getElementById("origemId");
+            if (selectOrigem && primeiraFilialEquipamento) {
+                for (let i = 0; i < selectOrigem.options.length; i++) {
+                    let optText = selectOrigem.options[i].text;
+                    let optVal = selectOrigem.options[i].value;
+
+                    if (optVal == primeiraFilialEquipamento || optText.startsWith(primeiraFilialEquipamento + " -") || optText.includes(primeiraFilialEquipamento)) {
+                        selectOrigem.selectedIndex = i;
+                        break;
+                    }
+                }
+
+                if (selectOrigem.value) {
+                    selectOrigem.disabled = true;
+                    selectOrigem.dispatchEvent(new Event('change'));
+                }
+            }
+
+            const modalEl = document.getElementById('modalSelecionarEquipamento');
+            const modal = bootstrap.Modal.getInstance(modalEl);
+            if (modal) modal.hide();
+        });
+    }
 
     // 5. Evento de submissão do formulário principal de Envio
-	const formEnvio = document.getElementById("formEnvio");
+    const formEnvio = document.getElementById("formEnvio");
     if (formEnvio) {
         formEnvio.addEventListener("submit", function(e) {
             e.preventDefault();
+            const ctx = resolverContextPathDetalhes();
 
             if (equipamentosSelecionadosMap.size === 0) {
                 if (typeof ModalService !== 'undefined') {
@@ -166,7 +226,7 @@ document.addEventListener("DOMContentLoaded", function() {
             let origemIdValor = null;
             if (selectOrigem) {
                 origemIdValor = selectOrigem.value;
-                
+
                 if (!origemIdValor && equipamentosSelecionadosMap.size > 0) {
                     const primeiroEq = Array.from(equipamentosSelecionadosMap.values())[0];
                     origemIdValor = primeiroEq.origemCodigo || primeiroEq.filialId || primeiroEq.idFilial;
@@ -186,7 +246,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 equipamentosIds: Array.from(equipamentosSelecionadosMap.keys())
             };
 
-            fetch(contextPath + '/api/envios', {
+            fetch(`${ctx}/api/envios`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json;charset=UTF-8' },
                 body: JSON.stringify(payload)
@@ -202,12 +262,10 @@ document.addEventListener("DOMContentLoaded", function() {
                         alert(resposta.mensagem);
                         window.location.reload();
                     }
+                } else if (typeof ModalService !== 'undefined') {
+                    ModalService.error("Erro", resposta.mensagem);
                 } else {
-                    if (typeof ModalService !== 'undefined') {
-                        ModalService.error("Erro", resposta.mensagem);
-                    } else {
-                        alert(resposta.mensagem);
-                    }
+                    alert(resposta.mensagem);
                 }
             })
             .catch(err => {
@@ -223,46 +281,46 @@ document.addEventListener("DOMContentLoaded", function() {
 });
 
 function limparFiltros() {
-    // 1. Reseta todos os campos do formulário de filtros
     const formFiltro = document.getElementById("formFiltroEquipamento");
     if (formFiltro) {
         formFiltro.reset();
     }
-    
-    // 2. Limpa explicitamente os selects para garantir que voltem para a opção vazia
-    const selects = ['filtroOrigem', 'filtroDepartamento', 'filtroStatus', 'filtroSituacao', 'filtroTipoProduto'];
+
+    const selOrigem = document.getElementById('filtroOrigem');
+    if (selOrigem) {
+        selOrigem.value = "todos";
+    }
+
+    const selects = ['filtroDepartamento', 'filtroStatus', 'filtroSituacao', 'filtroTipoProduto'];
     selects.forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = "";
     });
 
-    // 3. Limpa a barra de pesquisa global externa ao formulário
     const buscaGlobal = document.getElementById("busca-global");
     if (buscaGlobal) {
         buscaGlobal.value = "";
     }
 
-    // 4. Reseta a paginação para a primeira página e executa a pesquisa
     paginaAtual = 1;
     if (typeof pesquisarEquipamentos === 'function') {
         pesquisarEquipamentos();
     }
 }
+
 // FUNÇÕES DE CARREGAMENTO DOS FILTROS DA TELA DE CONSULTA
 async function carregarFiltroFiliais() {
     try {
         const select = document.getElementById("filtroOrigem");
         if (!select) return;
 
-        // Sempre busca as filiais permitidas diretamente do endpoint do EquipamentoServlet que criamos
-        const response = await fetch(contextPath + '/api/equipamentos?acaoOrigens=listar-origens');
+        const ctx = resolverContextPathDetalhes();
+        const response = await fetch(`${ctx}/api/equipamentos?acaoOrigens=listar-origens`);
         if (response.ok) {
             const filiais = await response.json();
-			
-			// Limpa e adiciona as opções padrão iniciais
+
             select.innerHTML = `
-                <option value="">Selecione...</option>
-                <option value="todos">Todos</option>
+                <option value="todos" selected>Todos</option>
             `;
 
             filiais.forEach(f => {
@@ -272,30 +330,31 @@ async function carregarFiltroFiliais() {
                 select.appendChild(option);
             });
 
-            // Se for usuário comum e ele tiver uma filial ativa na sessão/menu, podemos deixá-la selecionada por padrão se desejar, 
-            // ou deixar "todos" selecionado para ele ver tudo o que tem direito.
+            select.value = "todos";
         }
     } catch (e) {
         console.error("Erro ao carregar filiais para o filtro:", e);
     }
 }
+
 async function carregarFiltroDepartamentos() {
     try {
-        const response = await fetch('/nexacore/api/departamentos');
+        const select = document.getElementById("filtroDepartamento");
+        if (!select) return;
+
+        const ctx = resolverContextPathDetalhes();
+        const response = await fetch(`${ctx}/api/departamentos`);
         if (response.ok) {
             const departamentos = await response.json();
-            const select = document.getElementById("filtroDepartamento");
-            if (select) {
-                select.innerHTML = `
-                    <option value="">Todos os setores...</option>
-                `;
-                departamentos.forEach(d => {
-                    const option = document.createElement("option");
-                    option.value = d.idDepartamento || d.id;
-                    option.textContent = d.nomeDepartamento || d.nome;
-                    select.appendChild(option);
-                });
-            }
+            select.innerHTML = `
+                <option value="">Todos os setores...</option>
+            `;
+            departamentos.forEach(d => {
+                const option = document.createElement("option");
+                option.value = d.idDepartamento || d.id;
+                option.textContent = d.nomeDepartamento || d.nome || d.descricao;
+                select.appendChild(option);
+            });
         }
     } catch (e) {
         console.error("Erro ao carregar departamentos para o filtro:", e);
@@ -304,22 +363,23 @@ async function carregarFiltroDepartamentos() {
 
 async function carregarFiltroStatus() {
     try {
-        const response = await fetch('/nexacore/api/status-equipamento');
+        const select = document.getElementById("filtroStatus");
+        if (!select) return;
+
+        const ctx = resolverContextPathDetalhes();
+        const response = await fetch(`${ctx}/api/status-equipamento`);
         if (response.ok) {
             const listaStatus = await response.json();
-            const select = document.getElementById("filtroStatus");
-            if (select) {
-                select.innerHTML = `
-                    <option value="">Selecione...</option>
-                    <option value="todos">Todos</option>
-                `;
-                listaStatus.forEach(s => {
-                    const option = document.createElement("option");
-                    option.value = s.id;
-                    option.textContent = s.nome;
-                    select.appendChild(option);
-                });
-            }
+            select.innerHTML = `
+                <option value="">Selecione...</option>
+                <option value="todos">Todos</option>
+            `;
+            listaStatus.forEach(s => {
+                const option = document.createElement("option");
+                option.value = s.id;
+                option.textContent = s.nome;
+                select.appendChild(option);
+            });
         }
     } catch (e) {
         console.error("Erro ao carregar status para o filtro:", e);
@@ -328,34 +388,52 @@ async function carregarFiltroStatus() {
 
 async function carregarFiltroSituacao() {
     try {
-        //const response = await fetch('/nexacore/api/equipamentos/?acaoSituacoes=edicao-direta');
-		// Altera o parâmetro para 'todas' para buscar a lista completa incluindo o 'Baixado'
-		const response = await fetch(`${contextPath}/api/equipamentos/?acaoSituacoes=todas`);
+        const select = document.getElementById("filtroSituacao");
+        if (!select) return;
+
+        const ctx = resolverContextPathDetalhes();
+        const response = await fetch(`${ctx}/api/equipamentos/?acaoSituacoes=todas`);
         if (response.ok) {
             const listaSituacao = await response.json();
-            const select = document.getElementById("filtroSituacao");
-            if (select) {
-                select.innerHTML = `
-                    <option value="">Selecione...</option>
-                    <option value="todos">Todos</option>
-                `;
-                listaSituacao.forEach(sit => {
-                    const option = document.createElement("option");
-                    option.value = sit.id;
-                    option.textContent = sit.nome;
-                    select.appendChild(option);
-                });
-            }
+            select.innerHTML = `
+                <option value="">Selecione...</option>
+                <option value="todos">Todos</option>
+            `;
+            listaSituacao.forEach(sit => {
+                const option = document.createElement("option");
+                option.value = sit.id;
+                option.textContent = sit.nome;
+                select.appendChild(option);
+            });
         }
     } catch (e) {
         console.error("Erro ao carregar situação para o filtro:", e);
     }
 }
 
-// FUNÇÃO DE VISUALIZAÇÃO DE DETALHES (LUPA) CORRIGIDA NO ESCOPO GLOBAL
+function montarUrlImagemDetalhes(caminhoImg) {
+    if (!caminhoImg) return '';
+    const ctx = resolverContextPathDetalhes();
+    const limpo = String(caminhoImg).trim().replace(/\\/g, '/');
+
+    if (/^https?:\/\//i.test(limpo)) return limpo;
+    if (/^[a-zA-Z]:\//.test(limpo)) return '';
+
+    const semBarra = limpo.replace(/^\/+/, '');
+    if (ctx && semBarra.toLowerCase().startsWith(ctx.replace(/^\//, '').toLowerCase() + '/')) {
+        return `/${semBarra}`;
+    }
+    if (semBarra.startsWith('api/imagens/')) {
+        return `${ctx}/${semBarra}`;
+    }
+    return `${ctx}/api/imagens/${semBarra}`;
+}
+
+// FUNÇÃO DE VISUALIZAÇÃO DE DETALHES (LUPA)
 async function visualizarDetalhesEquipamento(idEquipamento) {
     try {
-        const response = await fetch(`${contextPath}/api/equipamentos?id=${idEquipamento}`);
+        const ctx = resolverContextPathDetalhes();
+        const response = await fetch(`${ctx}/api/equipamentos?id=${idEquipamento}`);
         if (!response.ok) throw new Error("Erro ao buscar detalhes no servidor.");
 
         const eq = await response.json();
@@ -369,12 +447,12 @@ async function visualizarDetalhesEquipamento(idEquipamento) {
         setText('det-eq-patrimonio', eq.patrimonio);
         setText('det-eq-serie', eq.numeroSerie);
         setText('det-eq-nome', eq.nomeIdentificador);
-        
+
         let origemDetalhe = eq.origemNome || eq.nomeOrigem || eq.filialNome || eq.origemCodigo || '-';
         const selOrigem = document.getElementById('filtroOrigem');
         if (selOrigem && eq.origemCodigo && (!eq.origemNome && !eq.nomeOrigem && !eq.filialNome)) {
             const opt = Array.from(selOrigem.options).find(o => o.value == eq.origemCodigo);
-            if (opt && opt.value !== "") origemDetalhe = opt.text;
+            if (opt && opt.value !== "" && opt.value !== "todos") origemDetalhe = opt.text;
         }
         setText('det-eq-origem', origemDetalhe);
 
@@ -402,22 +480,23 @@ async function visualizarDetalhesEquipamento(idEquipamento) {
         setText('det-prod-marca', eq.nomeMarca);
         setText('det-prod-modelo', eq.modelo);
         setText('det-prod-detalhes', eq.descricaoDetalhada);
-		
-		// Chamada para carregar as especificações dinâmicas integradas na Unidade Física
-		carregarEspecificacoesDossie(eq.idProduto || eq.produtoId, eq.idEquipamento);
 
-		const containerImg = document.getElementById('det-container-img');
-		const imgProduto = document.getElementById('det-img-produto');
+        carregarEspecificacoesDossie(eq.idProduto || eq.produtoId, eq.idEquipamento);
 
-		if (containerImg && imgProduto) {
-		    if (eq.imagemUrl || eq.foto || eq.caminhoImagem) {
-		        let caminhoImg = eq.imagemUrl || eq.foto || eq.caminhoImagem;
-		        imgProduto.src = `${contextPath}/api/imagens/${caminhoImg}`;
-		        containerImg.style.display = 'block';
-		    } else {
-		        containerImg.style.display = 'none';
-		    }
-		}
+        const containerImg = document.getElementById('det-container-img');
+        const imgProduto = document.getElementById('det-img-produto');
+
+        if (containerImg && imgProduto) {
+            const caminhoImg = eq.imagemUrl || eq.foto || eq.caminhoImagem;
+            const urlImg = montarUrlImagemDetalhes(caminhoImg);
+            if (urlImg) {
+                imgProduto.src = urlImg;
+                containerImg.style.display = 'block';
+            } else {
+                imgProduto.removeAttribute('src');
+                containerImg.style.display = 'none';
+            }
+        }
 
         const modalElement = document.getElementById('modalDetalhesEquipamento');
         if (modalElement) {
@@ -434,7 +513,6 @@ async function visualizarDetalhesEquipamento(idEquipamento) {
     }
 }
 
-// Função chamada ao clicar nas colunas do cabeçalho (Versão Definitiva)
 function ordenarTabela(propriedade) {
     if (colunaAtualOrdenacao === propriedade) {
         ordemCrescente = !ordemCrescente;
@@ -501,8 +579,6 @@ function extrairValorPropriedade(obj, prop) {
     return '';
 }
 
-// Sua função de pesquisa mantendo toda a lógica intacta
-// Sua função de pesquisa ajustada para posicionar a filial do usuário comum caso necessário
 async function pesquisarEquipamentos() {
     const tbody = document.getElementById('tabelaEquipamentosBody');
     if (!tbody) return;
@@ -511,81 +587,46 @@ async function pesquisarEquipamentos() {
         const el = document.getElementById(id);
         if (!el) return '';
         const val = el.value.trim();
-        return (val === 'todos') ? '' : val;
+        return (val === 'todos' || val === 'TODOS') ? '' : val;
     };
 
     tbody.innerHTML = '<tr><td colspan="11" class="text-center py-4">Buscando...</td></tr>';
-	
-	let origemVal = getVal('filtroOrigem');
-	    const selectOrigemEl = document.getElementById('filtroOrigem');
-	    const valorBrutoOrigem = selectOrigemEl ? selectOrigemEl.value : '';
-		// Adicione esta linha para definir a variável antes de a utilizar nos parâmetros:
-		const tipoProdutoVal = document.getElementById('filtroTipoProduto') ? document.getElementById('filtroTipoProduto').value : '';
 
-	    // Regra para usuário comum:
-	    // Se não for admin:
-	    // - Se o valor estiver vazio ("" / Selecione...), você pode optar por manter a filial do usuário por padrão ou deixar vazio. 
-	    // - Se estiver explicitamente como "todos", envia vazio para buscar tudo o que ele tem direito.
-	    if (!usuarioAdmin) {
-	        if (!valorBrutoOrigem) {
-	            // Se limpou e voltou para "Selecione...", define a filial padrão dele ou deixa vazio conforme sua regra de negócio
-	            origemVal = filialUsuarioCodigo; 
-	        } else if (valorBrutoOrigem === 'todos') {
-	            origemVal = ''; // ou a lógica que o backend espera para abranger as filiais permitidas dele
-	        }
-	    }
-
-    // Se NÃO for admin e o filtro estiver vazio ou em "Todos", força a busca na filial permitida da sessão
-    /*let origemVal = getVal('filtroOrigem');
-    if (!usuarioAdmin && (!origemVal || document.getElementById('filtroOrigem').value === 'todos')) {
-        origemVal = filialUsuarioCodigo;
-    }*/
+    const selectOrigemEl = document.getElementById('filtroOrigem');
+    const valorBrutoOrigem = selectOrigemEl ? selectOrigemEl.value : 'todos';
+    const origemVal = (valorBrutoOrigem === 'todos' || !valorBrutoOrigem) ? '' : valorBrutoOrigem;
+    const tipoProdutoVal = getVal('filtroTipoProduto');
+    const termoBuscaGlobal = getVal('busca-global');
 
     const params = new URLSearchParams({
-        pesquisaGlobal: getVal('busca-global'),
         produto: getVal('filtroProduto'),
-		tipoProduto: tipoProdutoVal === 'TODOS' ? '' : tipoProdutoVal, // 👉 Envia o ID ou vazio se for 'TODOS'
+        tipoProduto: tipoProdutoVal,
         idSistema: getVal('filtroIdSistema'),
         patrimonio: getVal('filtroPatrimonio'),
         serial: getVal('filtroSerial'),
-        origem: origemVal, // <--- Utiliza a origem tratada para o usuário comum
+        origem: origemVal,
         departamento: getVal('filtroDepartamento'),
         usuario: getVal('filtroUsuario'),
         status: getVal('filtroStatus'),
         situacao: getVal('filtroSituacao'),
-        limite: 20 // <--- Adiciona o limite fixo de 20 registros enviados ao backend
+        limite: termoBuscaGlobal ? 500 : 100
     });
 
     try {
-        const response = await fetch(`${contextPath}/api/equipamentos?${params.toString()}`);
-        
+        const ctx = resolverContextPathDetalhes();
+        const response = await fetch(`${ctx}/api/equipamentos?${params.toString()}`);
+
         if (!response.ok) {
             throw new Error(`Erro no servidor: ${response.status}`);
         }
 
         const data = await response.json();
-
-        // Salva os dados globalmente para permitir a ordenação sem nova requisição
-        listaGlobalEquipamentos = Array.isArray(data) ? data : [];
         const listaBruta = Array.isArray(data) ? data : [];
-		
-		// 👉 ORDENAÇÃO PADRÃO POR ID DE SISTEMA AO CARREGAR
-        listaGlobalEquipamentos.sort((a, b) => {
-            let idA = a.idSistema || '';
-            let idB = b.idSistema || '';
-            return idA.localeCompare(idB);
-        });
 
-        paginaAtual = 1;
-        renderizarTabelaEquipamentos(listaGlobalEquipamentos);
-
-        // Elementos de select dos filtros para capturar os nomes amigáveis por ID
         const selOrigem = document.getElementById('filtroOrigem');
         const selDepto = document.getElementById('filtroDepartamento');
 
-        // Pré-processa os dados para normalizar os textos exibidos na tabela
-        listaGlobalEquipamentos = listaBruta.map(eq => {
-            // Normaliza Departamento
+        listaBaseEquipamentos = listaBruta.map(eq => {
             let deptoTexto = eq.nomeDepartamento || eq.departamentoNome || eq.setorNome || '';
             if (!deptoTexto && typeof eq.departamento === 'object' && eq.departamento !== null) {
                 deptoTexto = eq.departamento.nomeDepartamento || eq.departamento.nome || eq.departamento.descricao || '';
@@ -596,21 +637,29 @@ async function pesquisarEquipamentos() {
             }
             eq._departamentoNormalizado = deptoTexto || '-';
 
-            // Normaliza Origem
-            let origemTexto = eq.origemNome || eq.nomeOrigem || eq.filialNome || eq.origemCodigo || '';
+            let origemTexto = eq.origemNome || eq.nomeOrigem || eq.filialNome || '';
             if (!origemTexto && selOrigem && eq.origemCodigo) {
                 const opt = Array.from(selOrigem.options).find(o => o.value == eq.origemCodigo);
-                if (opt && opt.value !== "") origemTexto = opt.text;
+                if (opt && opt.value !== "" && opt.value !== "todos") origemTexto = opt.text;
             }
-            eq._origemNormalizada = origemTexto || '-';
+            eq._origemNormalizada = origemTexto || eq.origemCodigo || '-';
 
-            // Normaliza Produto (Catálogo)
             eq._produtoNormalizado = eq.codigoCatalogo || eq.idProduto || eq.produtoNome || eq.nomeCatalogo || '';
 
             return eq;
         });
 
-        // Chama a função que desenha a tabela com todas as suas regras originais
+        // Ordenação padrão por ID de Sistema
+        listaBaseEquipamentos.sort((a, b) => {
+            let idA = a.idSistema || '';
+            let idB = b.idSistema || '';
+            return idA.localeCompare(idB);
+        });
+
+        // Aplica o filtro da barra de pesquisa global em cima de todas as colunas
+        listaGlobalEquipamentos = aplicarFiltroLocalColunas(listaBaseEquipamentos, termoBuscaGlobal);
+
+        paginaAtual = 1;
         renderizarTabelaEquipamentos(listaGlobalEquipamentos);
 
     } catch (error) {
@@ -619,11 +668,6 @@ async function pesquisarEquipamentos() {
     }
 }
 
-// Variáveis de paginação (caso já não estejam declaradas na parte 1)
-let paginaAtual = 1;
-const itensPorPagina = 15;
-
-// Função dedicada a montar as linhas e aplicar todas as regras de negócio visuais com paginação
 function renderizarTabelaEquipamentos(data) {
     const tbody = document.getElementById('tabelaEquipamentosBody');
     if (!tbody) return;
@@ -640,10 +684,9 @@ function renderizarTabelaEquipamentos(data) {
 
     if (badgeTotal) badgeTotal.textContent = `${data.length} registro(s) encontrado(s)`;
 
-    // 👉 Lógica de paginação estrita de 15 itens por página
     const totalItens = data.length;
     const totalPaginas = Math.ceil(totalItens / itensPorPagina) || 1;
-    
+
     if (paginaAtual > totalPaginas) paginaAtual = totalPaginas;
     if (paginaAtual < 1) paginaAtual = 1;
 
@@ -654,7 +697,6 @@ function renderizarTabelaEquipamentos(data) {
     const selOrigem = document.getElementById('filtroOrigem');
     const selDepto = document.getElementById('filtroDepartamento');
 
-    // 👉 Alterado de 'data.forEach' para 'dadosPaginados.forEach'
     dadosPaginados.forEach(eq => {
         const statusTexto = eq.statusAtual || eq.statusNome || eq.statusDescricao || (eq.status && eq.status.nome) || 'Ativo';
 
@@ -689,14 +731,14 @@ function renderizarTabelaEquipamentos(data) {
                 break;
         }
 
-        let origemTexto = eq.origemNome || eq.nomeOrigem || eq.filialNome || eq.origemCodigo || '-';
-        if (selOrigem && eq.origemCodigo && (!eq.origemNome && !eq.nomeOrigem && !eq.filialNome)) {
+        let origemTexto = eq._origemNormalizada || eq.origemNome || eq.nomeOrigem || eq.filialNome || eq.origemCodigo || '-';
+        if (selOrigem && eq.origemCodigo && origemTexto === String(eq.origemCodigo)) {
             const opt = Array.from(selOrigem.options).find(o => o.value == eq.origemCodigo);
-            if (opt && opt.value !== "") origemTexto = opt.text;
+            if (opt && opt.value !== "" && opt.value !== "todos") origemTexto = opt.text;
         }
 
-        let deptoTexto = eq.nomeDepartamento || eq.departamentoNome || eq.departamentoId || '-';
-        if (selDepto && eq.departamentoId && (!eq.nomeDepartamento && !eq.departamentoNome)) {
+        let deptoTexto = eq._departamentoNormalizado || eq.nomeDepartamento || eq.departamentoNome || eq.departamentoId || '-';
+        if (selDepto && eq.departamentoId && deptoTexto === String(eq.departamentoId)) {
             const opt = Array.from(selDepto.options).find(o => o.value == eq.departamentoId);
             if (opt && opt.value !== "") deptoTexto = opt.text;
         }
@@ -709,17 +751,18 @@ function renderizarTabelaEquipamentos(data) {
         const ehDisponivel = (sitId === 1) || (situacaoTexto.toLowerCase().includes('disponível') && !situacaoTexto.toLowerCase().includes('uso'));
 
         const emManutencaoAssistência = (sitId === 6 || situacaoTexto.toLowerCase().includes('assistência') || situacaoTexto.toLowerCase().includes('manutenção'));
-        
+
         const idStatusChamadoAtual = eq.idStatusChamado !== undefined ? Number(eq.idStatusChamado) : Number(eq.statusChamadoId || 0);
         const statusTextoChamado = (eq.statusChamado || '').toLowerCase();
-        
-        const temChamadoAtivo = (idStatusChamadoAtual >= 1 && idStatusChamadoAtual <= 5) || 
-                                statusTextoChamado.includes('aberto') || 
-                                statusTextoChamado.includes('andamento') || 
-                                statusTextoChamado.includes('análise') || 
+
+        const temChamadoAtivo = (idStatusChamadoAtual >= 1 && idStatusChamadoAtual <= 5) ||
+                                statusTextoChamado.includes('aberto') ||
+                                statusTextoChamado.includes('andamento') ||
+                                statusTextoChamado.includes('análise') ||
                                 statusTextoChamado.includes('atendimento');
-                                
+
         const deveOcultarEditar = (emManutencaoAssistência && temChamadoAtivo);
+        const ctx = resolverContextPathDetalhes();
 
         let acoesHtml = `
             <button type="button" class="btn btn-sm btn-outline-secondary me-1" title="Visualizar" onclick="visualizarDetalhesEquipamento(${eq.idEquipamento})">
@@ -732,13 +775,13 @@ function renderizarTabelaEquipamentos(data) {
                 <span class="badge bg-warning text-dark" title="Operação bloqueada para esta situação">Bloqueado</span>
             `;
         } else {
-			if (!deveOcultarEditar && (typeof permissaoEditarEquipamento === 'undefined' || permissaoEditarEquipamento)) {
-			            acoesHtml += `
-			                <a href="${contextPath}/CadastrarEquipamentoServlet?id=${eq.idEquipamento}&autorizado=true" class="btn btn-sm btn-outline-primary me-1" title="Editar">
-			                    <i class="fas fa-pen"></i>
-			                </a>
-			            `;
-			        }
+            if (!deveOcultarEditar && (typeof permissaoEditarEquipamento === 'undefined' || permissaoEditarEquipamento)) {
+                acoesHtml += `
+                    <a href="${ctx}/CadastrarEquipamentoServlet?id=${eq.idEquipamento}&autorizado=true" class="btn btn-sm btn-outline-primary me-1" title="Editar">
+                        <i class="fas fa-pen"></i>
+                    </a>
+                `;
+            }
 
             if (ehDisponivel && (typeof permissaoExcluirEquipamento === 'undefined' || permissaoExcluirEquipamento)) {
                 acoesHtml += `
@@ -749,7 +792,7 @@ function renderizarTabelaEquipamentos(data) {
             }
         }
 
-        const ID_SITUACAO_EM_USO = 2; 
+        const ID_SITUACAO_EM_USO = 2;
         const ehEmUso = (sitId === ID_SITUACAO_EM_USO) || (situacaoTexto.toLowerCase().includes('em uso'));
         const codigoOrigemAtual = eq.origemCodigo ? parseInt(eq.origemCodigo) : 0;
         const ehMatriz161 = (codigoOrigemAtual === 161);
@@ -762,7 +805,7 @@ function renderizarTabelaEquipamentos(data) {
             `;
         }
 
-		const row = `<tr>
+        const row = `<tr>
             <td class="fw-bold text-primary" title="${eq.idSistema || ''}">${eq.idSistema || '-'}</td>
             <td title="${eq.patrimonio || ''}">${eq.patrimonio || '-'}</td>
             <td title="${eq.codigoCatalogo || eq.idProduto || ''}">${eq.codigoCatalogo || eq.idProduto || '-'}</td>
@@ -780,18 +823,14 @@ function renderizarTabelaEquipamentos(data) {
         tbody.innerHTML += row;
     });
 
-    // 👉 Atualiza os controles do rodapé da paginação
     atualizarControlesPaginacao(totalItens);
 }
 
-// Funções de controle de página (Adicione ao final do arquivo se não existirem)
-// ATUALIZAÇÃO DOS CONTROLES DE PAGINAÇÃO COMPACTOS E INTELIGENTES
 function atualizarControlesPaginacao(totalItens) {
     const totalPaginas = Math.ceil(totalItens / itensPorPagina) || 1;
     if (paginaAtual > totalPaginas) paginaAtual = totalPaginas;
     if (paginaAtual < 1) paginaAtual = 1;
 
-    // Atualiza o texto descritivo
     const infoMostrando = document.getElementById('infoPaginacao');
     if (infoMostrando && totalItens > 0) {
         const inicio = (paginaAtual - 1) * itensPorPagina + 1;
@@ -806,16 +845,15 @@ function atualizarControlesPaginacao(totalItens) {
 
     container.innerHTML = '';
 
-    // Função auxiliar para criar itens de lista (botões)
     const criarBotaoPagina = (texto, destinoPagina, desativado = false, ativo = false) => {
         const li = document.createElement('li');
         li.className = `page-item ${desativado ? 'disabled' : ''} ${ativo ? 'active' : ''}`;
-        
+
         const a = document.createElement('a');
         a.className = 'page-link';
         a.href = '#';
         a.innerHTML = texto;
-        
+
         if (!desativado && !ativo) {
             a.addEventListener('click', (e) => {
                 e.preventDefault();
@@ -824,29 +862,23 @@ function atualizarControlesPaginacao(totalItens) {
         } else {
             a.addEventListener('click', (e) => e.preventDefault());
         }
-        
+
         li.appendChild(a);
         return li;
     };
 
-    // 1. Botão Primeira Página (<<)
     container.appendChild(criarBotaoPagina('<i class="fas fa-angle-double-left"></i> Primeira', 1, paginaAtual === 1));
-
-    // 2. Botão Anterior
     container.appendChild(criarBotaoPagina('Anterior', paginaAtual - 1, paginaAtual === 1));
 
-    // 3. Lógica inteligente para exibir os números de forma compacta (Ex: 1 2 3 4 5 ... 16)
     let paginasParaExibir = [];
     if (totalPaginas <= 7) {
         for (let i = 1; i <= totalPaginas; i++) paginasParaExibir.push(i);
+    } else if (paginaAtual <= 4) {
+        paginasParaExibir = [1, 2, 3, 4, 5, '...', totalPaginas];
+    } else if (paginaAtual >= totalPaginas - 3) {
+        paginasParaExibir = [1, '...', totalPaginas - 4, totalPaginas - 3, totalPaginas - 2, totalPaginas - 1, totalPaginas];
     } else {
-        if (paginaAtual <= 4) {
-            paginasParaExibir = [1, 2, 3, 4, 5, '...', totalPaginas];
-        } else if (paginaAtual >= totalPaginas - 3) {
-            paginasParaExibir = [1, '...', totalPaginas - 4, totalPaginas - 3, totalPaginas - 2, totalPaginas - 1, totalPaginas];
-        } else {
-            paginasParaExibir = [1, '...', paginaAtual - 1, paginaAtual, paginaAtual + 1, '...', totalPaginas];
-        }
+        paginasParaExibir = [1, '...', paginaAtual - 1, paginaAtual, paginaAtual + 1, '...', totalPaginas];
     }
 
     paginasParaExibir.forEach(p => {
@@ -860,18 +892,12 @@ function atualizarControlesPaginacao(totalItens) {
         }
     });
 
-    // 4. Botão Próximo
     container.appendChild(criarBotaoPagina('Próximo', paginaAtual + 1, paginaAtual >= totalPaginas));
-
-    // 5. Botão Última Página (>>)
     container.appendChild(criarBotaoPagina('Última <i class="fas fa-angle-double-right"></i>', totalPaginas, paginaAtual >= totalPaginas));
 }
 
-// FUNÇÃO DE MUDANÇA DE PÁGINA RIGOROSA (Sem erros de incremento)
 function mudarPagina(destino) {
     const totalPaginas = Math.ceil(listaGlobalEquipamentos.length / itensPorPagina);
-    
-    // O destino agora é sempre o número exato da página para onde o usuário quer ir
     paginaAtual = parseInt(destino, 10);
 
     if (isNaN(paginaAtual) || paginaAtual < 1) paginaAtual = 1;
@@ -884,17 +910,18 @@ function carregarEquipamentosDisponiveis() {
     const urlParams = new URLSearchParams(window.location.search);
     const tipo = urlParams.get('tipo');
     const idEquipamentoDevolucao = urlParams.get('idEquipamento');
+    const ctx = resolverContextPathDetalhes();
 
     const selectOrigem = document.getElementById("origemId");
     let origemCodigoSelecionada = selectOrigem ? selectOrigem.value : "";
 
-    let endpoint = contextPath + '/api/equipamentos?acao=disponiveis-origem';
+    let endpoint = `${ctx}/api/equipamentos?acao=disponiveis-origem`;
     if (origemCodigoSelecionada) {
         endpoint += `&origemCodigo=${origemCodigoSelecionada}`;
     }
 
     if (tipo === 'devolucao' && idEquipamentoDevolucao) {
-        endpoint = `${contextPath}/api/equipamentos?id=${idEquipamentoDevolucao}`;
+        endpoint = `${ctx}/api/equipamentos?id=${idEquipamentoDevolucao}`;
     }
 
     fetch(endpoint)
@@ -911,23 +938,22 @@ function carregarEquipamentosDisponiveis() {
                 return;
             }
 
-			const listaApenasDisponiveis = lista.filter(eq => {
-            const sitTexto = (eq.situacaoAtual || eq.situacaoNome || (eq.situacao && eq.situacao.nome) || '').toLowerCase();
+            const listaApenasDisponiveis = lista.filter(eq => {
+                const sitTexto = (eq.situacaoAtual || eq.situacaoNome || (eq.situacao && eq.situacao.nome) || '').toLowerCase();
 
-            if (tipo === 'devolucao') {
-                // Se veio o ID específico, aceita ele. Se não veio ID, exige que o status/situação seja de devolução
-                if (idEquipamentoDevolucao) {
-                    return eq.idEquipamento == idEquipamentoDevolucao;
+                if (tipo === 'devolucao') {
+                    if (idEquipamentoDevolucao) {
+                        return eq.idEquipamento == idEquipamentoDevolucao;
+                    }
+                    return sitTexto.includes("devolução") || sitTexto.includes("devolucao");
                 }
-                return sitTexto.includes("devolução") || sitTexto.includes("devolucao");
-            } 
 
-            const sitId = eq.situacaoId !== undefined ? eq.situacaoId : (eq.situacao ? eq.situacao.id : null);
-            const ehDisponivel = (sitId == 1) || sitTexto.includes("disponível");
-            const naoEstaBloqueado = !eq.bloquearOrigem && !eq.origemBloqueada && eq.statusMovimentacao !== 'EM_DESTINO_EXTERNO';
+                const sitId = eq.situacaoId !== undefined ? eq.situacaoId : (eq.situacao ? eq.situacao.id : null);
+                const ehDisponivel = (sitId == 1) || sitTexto.includes("disponível");
+                const naoEstaBloqueado = !eq.bloquearOrigem && !eq.origemBloqueada && eq.statusMovimentacao !== 'EM_DESTINO_EXTERNO';
 
-            return ehDisponivel && naoEstaBloqueado;
-        });
+                return ehDisponivel && naoEstaBloqueado;
+            });
 
             if (listaApenasDisponiveis.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">Nenhum equipamento com status Disponível encontrado.</td></tr>';
@@ -937,8 +963,8 @@ function carregarEquipamentosDisponiveis() {
             listaApenasDisponiveis.forEach(eq => {
                 if (!equipamentosSelecionadosMap.has(eq.idEquipamento)) {
                     let nomeCpu = eq.nomeIdentificador || eq.nomeCpu || '-';
-                    let produto = eq.produtoNome || eq.nomeProduto || eq.descricaoProduto || eq.nome 
-                                || (eq.produto ? (eq.produto.nome || eq.produto.descricao || eq.produto.nomeProduto) : null) 
+                    let produto = eq.produtoNome || eq.nomeProduto || eq.descricaoProduto || eq.nome
+                                || (eq.produto ? (eq.produto.nome || eq.produto.descricao || eq.produto.nomeProduto) : null)
                                 || (eq.idProduto ? "Produto #" + eq.idProduto : '-');
 
                     let statusBadge = (tipo === 'devolucao') ? 'Em Devolução' : (eq.statusNome || eq.statusAtual || 'Ativo');
@@ -975,8 +1001,8 @@ function atualizarTabelaPrincipalItens() {
 
     equipamentosSelecionadosMap.forEach((eq, id) => {
         let nomeCpu = eq.nomeIdentificador || eq.nomeCpu || '-';
-        let produto = eq.produtoNome || eq.nomeProduto || eq.descricaoProduto || eq.nome 
-                    || (eq.produto ? (eq.produto.nome || eq.produto.descricao || eq.produto.nomeProduto) : null) 
+        let produto = eq.produtoNome || eq.nomeProduto || eq.descricaoProduto || eq.nome
+                    || (eq.produto ? (eq.produto.nome || eq.produto.descricao || eq.produto.nomeProduto) : null)
                     || (eq.idProduto ? "Produto #" + eq.idProduto : '-');
 
         let tr = document.createElement("tr");
@@ -1012,19 +1038,20 @@ function removerItemEnvio(id) {
 
 async function confirmarExclusaoEquipamento(idEquipamento) {
     const confirmado = await ModalService.confirm(
-        "Confirmar Inativação", 
+        "Confirmar Inativação",
         "Deseja realmente inativar este equipamento? Ele sairá da listagem ativa e o histórico será preservado."
     );
-    
+
     if (confirmado) {
         try {
-            const response = await fetch(`${contextPath}/api/equipamentos?id=${idEquipamento}`, {
+            const ctx = resolverContextPathDetalhes();
+            const response = await fetch(`${ctx}/api/equipamentos?id=${idEquipamento}`, {
                 method: 'DELETE'
             });
 
             const textoResposta = await response.text();
             let resultado = {};
-            
+
             try {
                 resultado = textoResposta ? JSON.parse(textoResposta) : {};
             } catch (e) {
@@ -1040,7 +1067,7 @@ async function confirmarExclusaoEquipamento(idEquipamento) {
             } else {
                 location.reload();
             }
-            
+
             if (typeof ModalService.success === 'function') {
                 ModalService.success("Sucesso", resultado.mensagem || "Equipamento inativado com sucesso.");
             }
@@ -1062,8 +1089,8 @@ async function carregarEspecificacoesDossie(idProduto, idEquipamento) {
     spanEsp.textContent = "Carregando...";
 
     try {
-        // A URL precisa incluir o equipamentoId para buscar o que foi preenchido especificamente nela
-        let url = `${contextPath}/api/campos-especificacao?produtoId=${idProduto}`;
+        const ctx = resolverContextPathDetalhes();
+        let url = `${ctx}/api/campos-especificacao?produtoId=${idProduto}`;
         if (idEquipamento) {
             url += `&equipamentoId=${idEquipamento}`;
         }
@@ -1071,8 +1098,6 @@ async function carregarEspecificacoesDossie(idProduto, idEquipamento) {
         const response = await fetch(url);
         if (response.ok) {
             const campos = await response.json();
-            
-            // Filtra apenas os campos que possuem valor preenchido
             const preenchidos = campos.filter(c => (c.valorPreenchido || c.valor) && (c.valorPreenchido || c.valor).trim() !== "");
 
             if (preenchidos.length > 0) {
@@ -1097,13 +1122,13 @@ async function carregarEspecificacoesDossie(idProduto, idEquipamento) {
 
 async function iniciarDevolucao(idEquipamento) {
     try {
-        const response = await fetch('api/envios?acao=iniciarDevolucao', {
+        const ctx = resolverContextPathDetalhes();
+        const response = await fetch(`${ctx}/api/envios?acao=iniciarDevolucao`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ equipamentosIds: [idEquipamento] })
         });
-        
-        // Tenta ler o JSON da resposta (mesmo que dê erro 403, o Servlet envia um JSON estruturado)
+
         let resposta;
         try {
             resposta = await response.json();
@@ -1112,13 +1137,10 @@ async function iniciarDevolucao(idEquipamento) {
         }
 
         if (response.ok && resposta.sucesso) {
-            // Se deu tudo certo, redireciona para a tela de devolução
-            window.location.href = `DevolucaoEquipamentoServlet?idEquipamento=${idEquipamento}&tipo=devolucao`;
+            window.location.href = `${ctx}/DevolucaoEquipamentoServlet?idEquipamento=${idEquipamento}&tipo=devolucao`;
         } else {
-            // SE O USUÁRIO NÃO TIVER PERMISSÃO OU OCORREU UM ERRO DE NEGÓCIO:
-            // Dispara o ModalService padronizado usando os métodos corretos disponíveis
             const mensagemErro = resposta.mensagem || "Você não possui permissão para realizar esta operação.";
-            
+
             if (typeof ModalService !== 'undefined') {
                 if (typeof ModalService.error === 'function') {
                     await ModalService.error("Acesso Negado / Atenção", mensagemErro);
@@ -1140,6 +1162,7 @@ async function iniciarDevolucao(idEquipamento) {
         }
     }
 }
+
 async function carregarFiltroTipoProduto() {
     const selTipo = document.getElementById('filtroTipoProduto');
     if (!selTipo) return;
@@ -1147,7 +1170,8 @@ async function carregarFiltroTipoProduto() {
     selTipo.innerHTML = '<option value="">Selecione...</option><option value="TODOS">Todos</option>';
 
     try {
-        const response = await fetch(`${contextPath}/api/produtos/listar-tipos`);
+        const ctx = resolverContextPathDetalhes();
+        const response = await fetch(`${ctx}/api/produtos/listar-tipos`);
         const tipos = await response.json();
 
         if (Array.isArray(tipos)) {

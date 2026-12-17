@@ -109,11 +109,20 @@ document.addEventListener('DOMContentLoaded', function() {
         return `${year}-${month}-${day}`;
     }
 
-    function inicializarDatas() {
-        const dataAtual = getDataAtualFormatada();
-        if (dataFimInput) dataFimInput.value = dataAtual;
-        if (dataInicioInput) dataInicioInput.value = dataAtual; 
-    }
+	function inicializarDatas() {
+	    const hoje = new Date();
+	    const ano = hoje.getFullYear();
+	    const mes = String(hoje.getMonth() + 1).padStart(2, '0');
+	    
+	    // Umuna nga aldaw ti agdama a bulan (ex: 2026-12-01)
+	    const primeiroDiaMes = `${ano}-${mes}-01`;
+	    
+	    // Aldaw ita a naformat (ex: 2026-12-03)
+	    const dataHojeFormatada = `${ano}-${mes}-${String(hoje.getDate()).padStart(2, '0')}`;
+
+	    if (dataInicioInput) dataInicioInput.value = primeiroDiaMes;
+	    if (dataFimInput) dataFimInput.value = dataHojeFormatada; 
+	}
 
     // --- Renderização ---
 
@@ -279,19 +288,73 @@ document.addEventListener('DOMContentLoaded', function() {
         consultarFretesAjax();
     });
 
-    // Exportações
-    [exportExcelBtn, exportPdfBtn].forEach(btn => {
-        if(btn) {
-            btn.addEventListener('click', () => {
-                inputExportType.value = (btn === exportExcelBtn) ? 'excel' : 'pdf';
-                inputDataType.value = 'fretes';
-                colunaOrdenacaoInput.value = colunaOrdenacao;
-                direcaoOrdenacaoInput.value = direcaoOrdenacao;
-                form.submit();
-                inputExportType.value = '';
-            });
-        }
-    });
+	// Exportações via ExportFreteServlet com Validação de Período e Modal de Loading
+	    [exportExcelBtn, exportPdfBtn].forEach(btn => {
+	        if (btn) {
+	            btn.addEventListener('click', () => {
+	                const formato = (btn === exportExcelBtn) ? 'excel' : 'pdf';
+	                const dataInicioStr = dataInicioInput ? dataInicioInput.value : '';
+	                const dataFimStr = dataFimInput ? dataFimInput.value : '';
+
+					// VALIDAÇÃO DE PERÍODO (Máximo de 1 mês)
+					if (dataInicioStr && dataFimStr) {
+					    const dataInicio = new Date(dataInicioStr + 'T00:00:00');
+					    const dataFim = new Date(dataFimStr + 'T00:00:00');
+					    
+					    const limiteMaximo = new Date(dataInicio);
+					    limiteMaximo.setMonth(limiteMaximo.getMonth() + 1);
+
+					    if (dataFim > limiteMaximo) {
+					        // Garante que se já houver algum modal/backdrop preso, ele é limpo antes de abrir
+					        document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+					        document.body.classList.remove('modal-open');
+					        document.body.style.removeProperty('overflow');
+
+					        ModalService.warning(
+					            "Atenção", 
+					            "O período de exportação não pode ser superior a 1 mês para garantir a performance do sistema."
+					        ).then(() => {
+					            document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+					            document.body.classList.remove('modal-open');
+					            document.body.style.removeProperty('overflow');
+					        });
+					        return; // Interrompe a exportação imediatamente
+					    }
+					}
+					
+	                limparMensagem();
+
+	                // Exibe o Modal de Carregamento
+	                const modalElement = document.getElementById('modalCarregandoExportacao');
+	                let modalCarregando = null;
+	                if (modalElement && window.bootstrap) {
+	                    modalCarregando = new bootstrap.Modal(modalElement);
+	                    modalCarregando.show();
+	                }
+
+	                const transportadoraId = document.getElementById('transportadoraId')?.value || '0';
+	                const campoPesquisa = document.getElementById('campoPesquisa')?.value || 'todos';
+	                const termoPesquisa = document.getElementById('termoPesquisa')?.value || '';
+
+	                const url = `${contextPath}/ExportFreteServlet?format=${formato}` +
+	                            `&dataInicio=${encodeURIComponent(dataInicioStr)}` +
+	                            `&dataFim=${encodeURIComponent(dataFimStr)}` +
+	                            `&transportadoraId=${encodeURIComponent(transportadoraId)}` +
+	                            `&campoPesquisa=${encodeURIComponent(campoPesquisa)}` +
+	                            `&termoPesquisa=${encodeURIComponent(termoPesquisa)}`;
+
+	                // Dispara o download abrindo em nova aba
+					const novaAba = window.open(url, '_blank');
+
+	                // Tenta fechar o modal de loading após 2 segundos (tempo para o navegador iniciar o stream)
+	                setTimeout(() => {
+	                    if (modalCarregando) {
+	                        modalCarregando.hide();
+	                    }
+	                }, 2000);
+	            });
+	        }
+	    });
 
     // LIMPAR FILTROS - CORRIGIDO E COMPLETO
     document.getElementById('btnLimparFiltros').addEventListener('click', function() {

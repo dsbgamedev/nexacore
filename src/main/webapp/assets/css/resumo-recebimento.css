@@ -1,0 +1,103 @@
+@charset "UTF-8";
+
+.resumo-container {
+    background-color: #f6f8fb;
+    min-height: calc(100vh - 64px);
+}
+
+.resumo-kpi-card {
+    border: 1px solid #e6ebf2;
+    border-radius: 10px;
+    background-color: #ffffff;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+.kpi-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+.kpi-value {
+    font-size: 1.45rem;
+    font-weight: 700;
+    color: #111827;
+}
+
+.kpi-sub {
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.text-purple {
+    color: #7c3aed;
+}
+
+.resumo-panel {
+    border: 1px solid #e6ebf2;
+    border-radius: 10px;
+    background-color: #ffffff;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+.resumo-table th {
+    font-size: 0.78rem;
+    color: #4b5563;
+    border-bottom: 1px solid #e5e7eb;
+    padding-top: 0.6rem;
+    padding-bottom: 0.6rem;
+}
+
+.resumo-table td {
+    font-size: 0.85rem;
+    padding-top: 0.55rem;
+    padding-bottom: 0.55rem;
+    border-color: #f1f5f9;
+}
+
+.linha-clicavel {
+    cursor: pointer;
+}
+
+.linha-clicavel:hover td {
+    background-color: #f8fafc;
+}
+
+.linha-subtotal td {
+    font-weight: 700;
+    font-size: 0.78rem;
+}
+
+.linha-subtotal-recebida td {
+    background-color: #eff6ff;
+    color: #1d4ed8;
+}
+
+.linha-subtotal-emitida td {
+    background-color: #f5f3ff;
+    color: #6d28d9;
+}
+
+.linha-total-geral td {
+    background-color: #eef2ff;
+    color: #1e3a8a;
+    font-weight: 700;
+}
+
+.linha-total-dia td {
+    background-color: #ecfdf5;
+    color: #047857;
+    font-weight: 700;
+}
+
+.resumo-date-input {
+    max-width: 155px;
+}
+
+.resumo-step-box {
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 0.75rem 0.9rem;
+    background-color: #fafbfc;
+    height: 100%;
+}

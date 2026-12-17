@@ -255,10 +255,28 @@
         <jsp:include page="/WEB-INF/jsp/layout/footer.jsp" />
 
     </main>
+      <!-- ==========================================================
+		     MODAL DE ALERTA PADRÃO (CORRIGIDO PARA O MODAL SERVICE)
+		========================================================== -->
+		<div class="modal fade" id="alertModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
+		    <div class="modal-dialog modal-dialog-centered">
+		        <!-- Camada estrutural do Bootstrap adicionada para gerenciar o backdrop corretamente -->
+		        <div class="modal-content" style="background: transparent; border: none; box-shadow: none;">
+		            <div class="modal-content-custom" id="alertBox">
+		                <h3 id="alertTitle"></h3>
+		                <p id="alertMessage"></p>
+		                <div class="modal-buttons">
+		                    <button type="button" class="btn-confirmar" id="alertOkBtn">OK</button>
+		                </div>
+		            </div>
+		        </div>
+		    </div>
+		</div>
 
     <!-- Scripts Globais (Bootstrap 5 + Scripts NexaCore) -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="${pageContext.request.contextPath}/assets/js/global-branding.js" defer></script>
+    <script src="${pageContext.request.contextPath}/assets/js/modal-service.js"></script>
     <script src="${pageContext.request.contextPath}/assets/js/consultaFrete.js"></script>
     <script src="${pageContext.request.contextPath}/assets/js/menu.js"></script>
 </body>

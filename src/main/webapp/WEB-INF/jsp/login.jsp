@@ -22,34 +22,25 @@ if (mensagemErro == null) {
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
 
 <!-- CSS Externos Padronizados com ctx -->
-<!--  <link rel="stylesheet" href="<%=ctx%>/assets/css/login.css">
-<link rel="stylesheet" href="<%=ctx%>/assets/css/global.css">
-<link rel="stylesheet" href="<%=ctx%>/assets/css/layout.css"> -->
 <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/global.css">
 <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/layout.css">
 <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/login.css">
-
 </head>
 
-<body class="p-4 bg-light" data-app-context-path="${pageContext.request.contextPath}">
+<body data-app-context-path="${pageContext.request.contextPath}">
 	<div class="login-page">
-		<!-- LADO ESQUERDO -->
-		<section class="brand-panel">
-			<div>
-				<div class="brand-logo">
-					<div class="logo-symbol">N</div>
-					<div class="logo-name">NEXACORE</div>
-				</div>
-				<div class="brand-subtitle">Sistema de Gestão de Equipamentos</div>
-			</div>
-			<img src="<%=ctx%>/img/login-equipamentos.png" class="equipment-image" alt="NexaCore - Gestão de Equipamentos">
-			<div class="copyright">© 2026 NexaCore. Todos os direitos reservados.</div>
-		</section>
-
-		<!-- LADO DIREITO -->
 		<main class="form-panel">
 			<div class="login-wrapper">
 				<div class="login-card">
+					<div class="card-brand">
+						<div class="card-brand-row">
+							<img src="<%=ctx%>/images/cbadiesel_logo_dourado.png" alt="Logo CBA Diesel" class="card-brand-logo">
+						</div>
+						
+						<div><span class="card-brand-name">NEXACORE</span></div>
+						<div class="card-brand-subtitle">Sistema de Gestão de Equipamentos</div>
+					</div>
+
 					<div class="lock-icon">
 						<i class="bi bi-lock-fill"></i>
 					</div>
@@ -110,17 +101,8 @@ if (mensagemErro == null) {
 					</form>
 
 					<div class="divider">
-						<span>ou</span>
-					</div>
-
-					<button type="button" class="btn btn-sso" onclick="alert('Login corporativo ainda não configurado.');">
-						<i class="bi bi-shield-check me-2"></i> Entrar com SSO (Corporativo)
-					</button>
-
-					<div class="divider">
 						<span>Precisa de Ajuda ?</span>
 					</div>
-
 
 					<div class="support-box">
 						<div class="support-icon">
@@ -128,25 +110,25 @@ if (mensagemErro == null) {
 						</div>
 						<div>
 							<strong> Entre em contato com o suporte: </strong>
-							<a href="mailto:suporte@nexacore.com.br">informatica@nexacore.com.br</a>
+							<a href="mailto:informatica@cbadiesel.com.br">informatica@cbadiesel.com.br</a>
 						</div>
 					</div>
 				</div>
 			</div>
 		</main>
 	</div>
+
 	<!-- RODAPÉ DINÂMICO UNIFICADO -->
-    <jsp:include page="/WEB-INF/jsp/layout/footer.jsp" />
-    <!-- LOGO EMPRESA NO LINK-->
-    <script src="${pageContext.request.contextPath}/assets/js/global-branding.js" defer></script>
-    
+	<jsp:include page="/WEB-INF/jsp/layout/footer.jsp" />
+	<!-- LOGO EMPRESA NO LINK-->
+	<script src="${pageContext.request.contextPath}/assets/js/global-branding.js" defer></script>
+
 	<!-- Passa o contextPath global para o arquivo JS externo utilizar -->
 	<script>
 		const contextPath = "<%=ctx%>";
 	</script>
 	<!-- SCRIPT EXTERNO PADRONIZADO -->
-	 <!-- NOVO: Inclui o script global de branding PRIMEIRO -->
-    <script src="${pageContext.request.contextPath}/assets/js/modal-service.js"></script>	
+	<script src="${pageContext.request.contextPath}/assets/js/modal-service.js"></script>
 	<script src="${pageContext.request.contextPath}/assets/js/login.js"></script>
 </body>
 </html>

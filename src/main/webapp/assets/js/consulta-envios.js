@@ -439,64 +439,93 @@ function visualizarEnvio(idEnvio) {
             </li>
         `;
     }
+	
+	function resolverContextPathComprovante() {
+	    if (typeof contextPath !== 'undefined' && typeof contextPath === 'string') {
+	        return contextPath.replace(/\/+$/, '');
+	    }
+	    if (typeof window.APP_CONTEXT_PATH === 'string') {
+	        return window.APP_CONTEXT_PATH.replace(/\/+$/, '');
+	    }
+	    const attr = document.body?.dataset?.appContextPath || document.body?.dataset?.contextPath;
+	    if (attr !== undefined) {
+	        return attr.replace(/\/+$/, '');
+	    }
+	    const path = window.location.pathname;
+	    const match = path.match(/^\/([^\/]+)\/(?:[A-Za-z0-9_-]*Servlet|api\/|WEB-INF\/)/);
+	    return match ? `/${match[1]}` : '';
+	}
+
+	function montarUrlComprovante(caminhoBruto) {
+	    if (!caminhoBruto) return '';
+	    const ctx = resolverContextPathComprovante();
+	    const limpo = String(caminhoBruto).trim().replace(/\\/g, '/');
+
+	    if (/^https?:\/\//i.test(limpo)) return limpo;
+	    if (/^[a-zA-Z]:\//.test(limpo)) return '';
+
+	    const semBarra = limpo.replace(/^\/+/, '');
+	    if (ctx && semBarra.toLowerCase().startsWith(ctx.replace(/^\//, '').toLowerCase() + '/')) {
+	        return `/${semBarra}`;
+	    }
+	    if (semBarra.startsWith('api/imagens/')) {
+	        return `${ctx}/${semBarra}`;
+	    }
+	    return `${ctx}/api/imagens/${semBarra}`;
+	}
 
     // =========================================================================
     // EXIBIÇÃO DO COMPROVANTE USANDO O SEU ImagemServlet (@WebServlet("/api/imagens/*"))
     // =========================================================================
-    let containerComprovante = document.getElementById("containerComprovanteDetalhes");
-    if (!containerComprovante) {
-        const modalBody = document.querySelector("#modalDetalhesEnvio .modal-body");
-        if (modalBody) {
-            containerComprovante = document.createElement("div");
-            containerComprovante.id = "containerComprovanteDetalhes";
-            containerComprovante.className = "mt-4 p-3 bg-light rounded border";
-            modalBody.appendChild(containerComprovante);
-        }
-    }
+	// =========================================================================
+	// EXIBIÇÃO DO COMPROVANTE USANDO O SEU ImagemServlet (@WebServlet("/api/imagens/*"))
+	// =========================================================================
+	let containerComprovante = document.getElementById("containerComprovanteDetalhes");
+	if (!containerComprovante) {
+	    const modalBody = document.querySelector("#modalDetalhesEnvio .modal-body");
+	    if (modalBody) {
+	        containerComprovante = document.createElement("div");
+	        containerComprovante.id = "containerComprovanteDetalhes";
+	        containerComprovante.className = "mt-4 p-3 bg-light rounded border";
+	        modalBody.appendChild(containerComprovante);
+	    }
+	}
 
-    if (envio && (envio.comprovante || envio.caminhoComprovante)) {
-        let caminhoArquivo = envio.comprovante || envio.caminhoComprovante;
-        
-        // Garante que o caminho comece com barra se não começar, para formar /api/imagens/recebimentos/foto.jpg
-        if (!caminhoArquivo.startsWith("/")) {
-            caminhoArquivo = "/" + caminhoArquivo;
-        }
+	const caminhoBruto = envio && (envio.comprovante || envio.caminhoComprovante);
+	const urlArquivo = montarUrlComprovante(caminhoBruto);
 
-        let extensao = caminhoArquivo.split('.').pop().toLowerCase();
-        let ehVideo = ['mp4', 'webm', 'ogg', 'mov'].includes(extensao);
-        
-        // Monta a URL consumindo o path info do seu ImagemServlet
-        let urlArquivo = `${contextPath}/api/imagens${caminhoArquivo}`;
-        
-        let conteudoAnexo = '';
-        if (ehVideo) {
-            conteudoAnexo = `
-                <video controls class="w-100 rounded" style="max-height: 250px;">
-                    <source src="${urlArquivo}" type="video/${extensao}">
-                    Seu navegador não suporta a exibição de vídeos.
-                </video>
-            `;
-        } else {
-            conteudoAnexo = `
-                <div class="text-center">
-                    <a href="${urlArquivo}" target="_blank" title="Clique para ampliar">
-                        <img src="${urlArquivo}" alt="Comprovante de Recebimento" class="img-fluid rounded border" style="max-height: 200px; object-fit: contain;">
-                    </a>
-                    <div class="small text-muted mt-1">Clique na imagem para abrir em tamanho real.</div>
-                </div>
-            `;
-        }
+	if (urlArquivo) {
+	    const extensao = caminhoBruto.split('.').pop().split('?')[0].toLowerCase();
+	    const ehVideo = ['mp4', 'webm', 'ogg', 'mov'].includes(extensao);
 
-        containerComprovante.innerHTML = `
-            <h6 class="fw-bold text-primary mb-2"><i class="fa fa-paperclip me-1"></i> Comprovante de Recebimento / Avaria</h6>
-            ${conteudoAnexo}
-        `;
-        containerComprovante.style.display = 'block';
-    } else {
-        if (containerComprovante) {
-            containerComprovante.style.display = 'none';
-        }
-    }
+	    let conteudoAnexo = '';
+	    if (ehVideo) {
+	        conteudoAnexo = `
+	            <video controls class="w-100 rounded" style="max-height: 250px;">
+	                <source src="${urlArquivo}" type="video/${extensao}">
+	                Seu navegador não suporta a exibição de vídeos.
+	            </video>
+	        `;
+	    } else {
+	        conteudoAnexo = `
+	            <div class="text-center">
+	                <a href="${urlArquivo}" target="_blank" title="Clique para ampliar">
+	                    <img src="${urlArquivo}" alt="Comprovante de Recebimento" class="img-fluid rounded border" style="max-height: 200px; object-fit: contain;">
+	                </a>
+	                <div class="small text-muted mt-1">Clique na imagem para abrir em tamanho real.</div>
+	            </div>
+	        `;
+	    }
+
+	    containerComprovante.innerHTML = `
+	        <h6 class="fw-bold text-primary mb-2"><i class="fa fa-paperclip me-1"></i> Comprovante de Recebimento / Avaria</h6>
+	        ${conteudoAnexo}
+	    `;
+	    containerComprovante.style.display = 'block';
+	} else if (containerComprovante) {
+	    containerComprovante.innerHTML = '';
+	    containerComprovante.style.display = 'none';
+	}
 }
 
 function preencherTabelaProdutosDetalhe(lista) {

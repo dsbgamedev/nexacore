@@ -39,6 +39,10 @@
 <c:set var="canSeeManutencao" value="${hasFullAccess or fn:contains(modulosStr, ',manutencao,') or fn:contains(modulosStr, ',manutencao_chamados,')}" />
 <c:set var="canSeeFabricantes" value="${hasFullAccess or fn:contains(modulosStr, ',fabricante,') or fn:contains(modulosStr, ',fabricantes,')}" />
 <c:set var="canSeeMarcas" value="${hasFullAccess or fn:contains(modulosStr, ',marca,') or fn:contains(modulosStr, ',marcas,')}" />
+<c:set var="canSeeControleRecebimento" value="${hasFullAccess or fn:contains(modulosStr, ',controle_recebimento,') or sessionScope.usuarioLogado.temPermissao('controle_recebimento', 'CONSULTAR') or sessionScope.usuarioLogado.temPermissao('controle_recebimento', 'INSERIR') or sessionScope.usuarioLogado.temPermissao('controle_recebimento', 'EDITAR')}" />
+<c:set var="canWriteControleRecebimento" value="${hasFullAccess or sessionScope.usuarioLogado.temPermissao('controle_recebimento', 'INSERIR') or sessionScope.usuarioLogado.temPermissao('controle_recebimento', 'EDITAR')}" />
+<c:set var="canSeeResumoRecebimento" value="${hasFullAccess or fn:contains(modulosStr, ',resumo_recebimento,') or sessionScope.usuarioLogado.temPermissao('resumo_recebimento', 'CONSULTAR')}" />
+<c:set var="canSeeControleGarantias" value="${hasFullAccess or fn:contains(modulosStr, ',controle_garantias,') or sessionScope.usuarioLogado.temPermissao('controle_garantias', 'CONSULTAR') or sessionScope.usuarioLogado.temPermissao('controle_garantias', 'INSERIR') or sessionScope.usuarioLogado.temPermissao('controle_garantias', 'EDITAR')}" />
 <c:set var="canSeeEmpresas" value="${isSuperAdmin}" />
 <c:set var="canSeeAtributo" value="${isSuperAdmin}" /> 
 <c:set var="canSeeAuditoria" value="${isSuperAdmin}" />  
@@ -123,6 +127,27 @@
                 <ul class="sidebar-menu">
                     <li><a href="<%=ctx%>/LancarFreteServlet"><i class="bi bi-truck-flatbed"></i> Lançar Frete</a></li>
                     <li><a href="<%=ctx%>/ConsultaFreteServlet"><i class="bi bi-search"></i> Consultar Fretes</a></li>
+                </ul>
+            </div>
+        </c:if>
+        
+        <!-- RECEBIMENTO E PENDÊNCIAS -->
+        <c:if test="${canSeeControleRecebimento or canSeeResumoRecebimento or canSeeControleGarantias}">
+            <div class="sidebar-dropdown-group collapsed">
+                <span class="menu-category dropdown-toggle-title" onclick="toggleSidebarMenu(this)">
+                    <span>RECEBIMENTO</span>
+                    <i class="bi bi-chevron-down toggle-icon"></i>
+                </span>
+                <ul class="sidebar-menu">
+                    <c:if test="${canSeeControleRecebimento}">
+                        <li><a href="<%=ctx%>/ControleRecebimentoServlet"><i class="bi bi-clipboard-check"></i> Controle de Recebimento</a></li>
+                    </c:if>
+                    <c:if test="${canSeeResumoRecebimento}">
+                        <li><a href="<%=ctx%>/ResumoRecebimentoServlet"><i class="bi bi-bar-chart-line"></i> Resumo Recebimento</a></li>
+                    </c:if>
+                    <c:if test="${canSeeControleGarantias}">
+                        <li><a href="<%=ctx%>/ControleGarantiasServlet"><i class="bi bi-shield-check"></i> Garantias</a></li>
+                    </c:if>
                 </ul>
             </div>
         </c:if>
@@ -229,16 +254,6 @@
             </div>
         </c:if>
          
-        <!-- CONFIGURAÇÕES -->
-        <div class="sidebar-dropdown-group collapsed">
-            <span class="menu-category dropdown-toggle-title" onclick="toggleSidebarMenu(this)">
-                <span>CONFIGURAÇÕES</span>
-                <i class="bi bi-chevron-down toggle-icon"></i>
-            </span>
-            <ul class="sidebar-menu">
-                <li><a href="<%=ctx%>/ConfiguracoesServlet"><i class="bi bi-gear"></i> Configurações</a></li>
-            </ul>
-        </div>
     </div>
 
     <!-- USER FOOTER NA SIDEBAR -->

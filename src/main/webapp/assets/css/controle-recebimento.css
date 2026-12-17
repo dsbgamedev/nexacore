@@ -1,0 +1,29 @@
+@charset "UTF-8";
+
+.recebimento-resumo-grid .card {
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: 0.75rem;
+}
+
+.recebimento-resumo-valor {
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.recebimento-tabela th {
+    white-space: nowrap;
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
+.recebimento-tabela td {
+    vertical-align: middle;
+    font-size: 0.9rem;
+}
+
+.recebimento-preview-img {
+    max-height: 220px;
+    object-fit: contain;
+}

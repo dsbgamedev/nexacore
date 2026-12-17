@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import model.Usuario;
+import util.AppConfig;
 
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -193,9 +194,9 @@ public class MovimentacaoRecebimentoServlet extends HttpServlet {
                         String fileName = java.nio.file.Paths.get(filePart.getSubmittedFileName()).getFileName().toString();
                         String uniqueFileName = System.currentTimeMillis() + "_" + fileName;
                         
-                        // Caminho unificado com o do ImagemServlet       
-                     // Diretório base unificado com o ImagemServlet
-                        String uploadPath = "C:\\uploads_nexacore\\recebimentos"; 
+                        // Diretório base unificado com o ImagemServlet via AppConfig
+                        String baseUploadDir = AppConfig.getUploadDir();
+                        String uploadPath = baseUploadDir + "recebimentos";
                         
                         java.io.File uploadDir = new java.io.File(uploadPath);
                         if (!uploadDir.exists()) {
