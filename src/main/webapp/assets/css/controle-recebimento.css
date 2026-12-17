@@ -11,16 +11,46 @@
     line-height: 1.2;
 }
 
-.recebimento-tabela th {
-    white-space: nowrap;
-    font-size: 0.82rem;
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
+.recebimento-resumo-grid .card + .card,
+.card.recebimento-tabela-card {
+    overflow-x: auto;
 }
 
-.recebimento-tabela td {
-    vertical-align: middle;
-    font-size: 0.9rem;
+table.table.recebimento-tabela {
+    table-layout: auto !important;
+    width: 100% !important;
+    min-width: 1220px !important;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+}
+
+table.table.recebimento-tabela th,
+table.table.recebimento-tabela td {
+    vertical-align: middle !important;
+    padding: 0.6rem 0.75rem !important;
+    white-space: nowrap !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    max-width: none !important;
+}
+
+table.table.recebimento-tabela th {
+    font-size: 0.74rem !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.03em;
+    color: var(--bs-secondary-color, #495057);
+    border-bottom-width: 2px !important;
+}
+
+table.table.recebimento-tabela td {
+    font-size: 0.84rem !important;
+}
+
+.recebimento-acoes-grupo .btn {
+    padding: 0.25rem 0.48rem;
+    font-size: 0.76rem;
+    line-height: 1.2;
 }
 
 .recebimento-preview-img {

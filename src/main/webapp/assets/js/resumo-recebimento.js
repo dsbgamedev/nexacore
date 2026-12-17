@@ -1,9 +1,9 @@
 const ctxPath = document.body.dataset.appContextPath || "";
-const idFilialAtiva = document.body.dataset.idFilial || "6";
 const API_RESUMO = `${ctxPath}/api/resumo-recebimento`;
 const AJAX_HEADERS = { "X-Requested-With": "XMLHttpRequest" };
 
 let tipoSelecionado = "";
+let tipoRotuloSelecionado = "";
 let direcaoSelecionada = "";
 
 const formatarMoeda = (valor) =>
@@ -37,13 +37,64 @@ function escapeHtml(texto) {
         .replace(/'/g, "&#39;");
 }
 
+const MAPA_ORIGEM_PARA_ID_FILIAL = {
+    "151": "6",  // CAR
+    "161": "7",  // SSA
+    "162": "8",  // RIB
+    "171": "9",  // RS
+    "181": "10", // CAM
+    "101": "1",  // TOC
+    "111": "2",  // GOI
+    "121": "3",  // RIO
+    "131": "4",  // ITA
+    "141": "5"   // BHZ
+};
+
+function encontrarSelectFilial() {
+    const seletorDireto = document.querySelector(
+        "#selectFilial, #filialAtiva, #seletorFilial, select[name='idFilial'], select[name='idFilialAtiva']"
+    );
+    if (seletorDireto) return seletorDireto;
+
+    const candidatos = Array.from(document.querySelectorAll("select"));
+    for (const sel of candidatos) {
+        const idOuNome = `${sel.id || ""} ${sel.name || ""} ${sel.dataset.filial || ""}`.toLowerCase();
+        const textoOpcoes = Array.from(sel.options).map((o) => o.textContent || "").join(" ");
+        if (idOuNome.includes("filial") || idOuNome.includes("unidade") || textoOpcoes.includes(" - ")) {
+            return sel;
+        }
+    }
+    return null;
+}
+
+function normalizarIdFilial(valorBruto) {
+    if (!valorBruto) return String(document.body.dataset.idFilial || "6").trim();
+    const texto = String(valorBruto).trim();
+    const codigoMatch = /^(\d+)/.exec(texto);
+    const chave = codigoMatch ? codigoMatch[1] : texto;
+    return MAPA_ORIGEM_PARA_ID_FILIAL[chave] || chave;
+}
+
+function obterFilialAtiva() {
+    const sel = encontrarSelectFilial();
+    if (sel) {
+        const opt = sel.options[sel.selectedIndex];
+        const valorDataset = opt?.dataset?.idFilial || opt?.dataset?.filialId || sel.dataset?.idFilial;
+        if (valorDataset) return normalizarIdFilial(valorDataset);
+        if (sel.value) return normalizarIdFilial(sel.value);
+        const textoOpcao = (opt?.textContent || "").trim();
+        if (textoOpcao) return normalizarIdFilial(textoOpcao);
+    }
+    return normalizarIdFilial(document.body.dataset.idFilial || "6");
+}
+
 function atualizarIndicadorFiltro() {
     const badge = document.getElementById("filtroAtivoBadge");
     const btnLimpar = document.getElementById("btnLimparFiltroLinha");
     if (!badge || !btnLimpar) return;
 
     if (tipoSelecionado || direcaoSelecionada) {
-        const partes = [direcaoSelecionada, tipoSelecionado].filter(Boolean);
+        const partes = [direcaoSelecionada, tipoRotuloSelecionado || tipoSelecionado].filter(Boolean);
         badge.textContent = `Filtro: ${partes.join(" • ")}`;
         badge.classList.remove("d-none");
         btnLimpar.classList.remove("d-none");
@@ -87,14 +138,16 @@ function renderizarResumoTotal(dados) {
     }
 
     const montarLinhasGrupo = (lista) => lista.map((item) => {
-        const tipo = item.tipoMovimentacao || "OUTROS";
+        const codigoFiltro = item.tipoCodigo || item.tipoMovimentacao || "OUTROS";
+        const rotulo = item.tipoDescricao || item.tipoMovimentacao || "OUTROS";
         const dir = item.direcao || "RECEBIDA";
-        const ativa = tipoSelecionado === tipo && direcaoSelecionada === dir;
+        const ativa = tipoSelecionado === codigoFiltro && direcaoSelecionada === dir;
         return `
             <tr class="linha-clicavel ${ativa ? "table-active" : ""}"
-                data-tipo="${escapeHtml(tipo)}"
+                data-tipo="${escapeHtml(codigoFiltro)}"
+                data-rotulo="${escapeHtml(rotulo)}"
                 data-direcao="${escapeHtml(dir)}">
-                <td>${escapeHtml(tipo)}</td>
+                <td>${escapeHtml(rotulo)}</td>
                 <td class="text-end">${escapeHtml(item.qtdNotas ?? 0)}</td>
                 <td class="text-end">${formatarMoeda(item.valorTotal)}</td>
             </tr>
@@ -138,12 +191,15 @@ function renderizarResumoTotal(dados) {
     tbody.querySelectorAll(".linha-clicavel").forEach((tr) => {
         tr.addEventListener("click", () => {
             const tipo = tr.dataset.tipo || "";
+            const rotulo = tr.dataset.rotulo || tipo;
             const dir = tr.dataset.direcao || "";
             if (tipoSelecionado === tipo && direcaoSelecionada === dir) {
                 tipoSelecionado = "";
+                tipoRotuloSelecionado = "";
                 direcaoSelecionada = "";
             } else {
                 tipoSelecionado = tipo;
+                tipoRotuloSelecionado = rotulo;
                 direcaoSelecionada = dir;
             }
             atualizarIndicadorFiltro();
@@ -171,13 +227,16 @@ function renderizarResumoDiario(dados) {
         return;
     }
 
-    let html = linhas.map((item) => `
-        <tr>
-            <td>${escapeHtml(item.tipoMovimentacao || "OUTROS")}</td>
-            <td class="text-end">${escapeHtml(item.qtdNotas ?? 0)}</td>
-            <td class="text-end">${formatarMoeda(item.valorTotal)}</td>
-        </tr>
-    `).join("");
+    let html = linhas.map((item) => {
+        const rotulo = item.tipoDescricao || item.tipoMovimentacao || "OUTROS";
+        return `
+            <tr>
+                <td>${escapeHtml(rotulo)}</td>
+                <td class="text-end">${escapeHtml(item.qtdNotas ?? 0)}</td>
+                <td class="text-end">${formatarMoeda(item.valorTotal)}</td>
+            </tr>
+        `;
+    }).join("");
 
     html += `
         <tr class="linha-total-dia">
@@ -195,11 +254,14 @@ async function carregarResumo() {
     const dataValor = inputData?.value || obterDataHojeIso();
 
     const params = new URLSearchParams({
-        idFilial: idFilialAtiva,
+        idFilial: obterFilialAtiva(),
         data: dataValor
     });
     if (tipoSelecionado) {
         params.set("tipo", tipoSelecionado);
+    }
+    if (direcaoSelecionada) {
+        params.set("direcao", direcaoSelecionada);
     }
 
     try {
@@ -246,10 +308,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.getElementById("btnLimparFiltroLinha")?.addEventListener("click", () => {
         tipoSelecionado = "";
+        tipoRotuloSelecionado = "";
         direcaoSelecionada = "";
         atualizarIndicadorFiltro();
         carregarResumo();
     });
+
+    const selectFilialTopo = encontrarSelectFilial();
+    if (selectFilialTopo) {
+        selectFilialTopo.addEventListener("change", () => {
+            document.body.dataset.idFilial = obterFilialAtiva();
+            tipoSelecionado = "";
+            tipoRotuloSelecionado = "";
+            direcaoSelecionada = "";
+            atualizarIndicadorFiltro();
+            carregarResumo();
+        });
+    }
 
     carregarResumo();
 });

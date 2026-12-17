@@ -5,13 +5,12 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSerializer;
 import dao.ResumoRecebimentoDAO;
-import dto.ResumoRecebimentoDTO;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-
+import dto.ResumoRecebimentoDTO;
 import util.RecebimentoUtil;
 
 import java.io.IOException;
@@ -45,14 +44,27 @@ public class ResumoRecebimentoServlet extends HttpServlet {
 
         resp.setContentType("application/json; charset=UTF-8");
 
-        int idFilial = RecebimentoUtil.parseIntOrDefault(req.getParameter("idFilial"), 6);
+        Integer idFilialSessao = null;
+        try {
+            Object attr = req.getSession().getAttribute("idFilialAtiva");
+            if (attr != null) {
+                idFilialSessao = Integer.parseInt(String.valueOf(attr));
+            }
+        } catch (Exception ignored) {
+        }
+
+        int padraoFilial = (idFilialSessao != null) ? idFilialSessao : 6;
+        int idFilial = RecebimentoUtil.parseIntOrDefault(req.getParameter("idFilial"), padraoFilial);
+        req.getSession().setAttribute("idFilialAtiva", idFilial);
+
         String tipo = req.getParameter("tipo");
         String status = req.getParameter("status");
         String busca = req.getParameter("busca");
+        String direcao = req.getParameter("direcao");
         LocalDate dataFiltro = RecebimentoUtil.parseLocalDateOrNull(req.getParameter("data"));
 
         try {
-            ResumoRecebimentoDTO dados = dao.buscarResumo(idFilial, tipo, status, busca, dataFiltro);
+            ResumoRecebimentoDTO dados = dao.buscarResumo(idFilial, tipo, status, busca, direcao, dataFiltro);
             resp.getWriter().write(gson.toJson(dados));
         } catch (Exception e) {
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);

@@ -30,7 +30,14 @@ const REGRAS_TAREFAS = [
         descricao: 'Acompanhar envios em andamento',
         icone: 'bi-truck text-primary',
         rota: '/ConsultaEnvioServlet'
-    }
+    },
+	{
+	        chave: 'recebimentosPendentes',
+	        titulo: (qtd) => `${qtd} recebimento(s) pendente(s)`,
+	        descricao: 'Conferir ou finalizar lançamentos pendentes',
+	        icone: 'bi-clipboard-check text-warning',
+	        rota: '/ControleRecebimentoServlet'
+	    }
 ];
 
 function toggleSidebarMenu(element) {
@@ -158,6 +165,43 @@ function renderizarAlertasTarefas() {
         </a>
     `).join('');
 }
+async function sincronizarPendenciasRecebimentoTopbar() {
+    const cfg = window.NEXACORE_ALERTAS_TAREFAS = window.NEXACORE_ALERTAS_TAREFAS || {};
+    const ctx = cfg.ctx || document.body.dataset.appContextPath || '';
+
+    const selectUnidade = document.getElementById('selectUnidadeAtiva');
+    let idFilial = (selectUnidade && selectUnidade.value)
+        ? String(selectUnidade.value).trim()
+        : String(document.body.dataset.idFilial || '6').trim();
+
+    if (typeof normalizarIdFilial === 'function') {
+        idFilial = normalizarIdFilial(idFilial);
+    }
+
+    try {
+        const resp = await fetch(
+            `${ctx}/api/controle-recebimento?acao=pendencias&idFilial=${encodeURIComponent(idFilial)}&_=${Date.now()}`,
+            {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                cache: 'no-store'
+            }
+        );
+        const data = await resp.json();
+        if (!resp.ok) {
+            console.warn('Falha ao consultar pendências:', data);
+            return;
+        }
+
+        const total = Array.isArray(data)
+            ? data.length
+            : Number(data.total ?? (Array.isArray(data.itens) ? data.itens.length : 0));
+
+        cfg.recebimentosPendentes = total;
+        renderizarAlertasTarefas();
+    } catch (err) {
+        console.error('Erro ao buscar pendências de recebimento para o sininho:', err);
+    }
+}
 
 function abrirModalGerenciarNoDashboard(chamado) {
     const modalId = document.getElementById('modalIdChamado');
@@ -220,6 +264,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     iniciarRelogioTempoReal();
     renderizarAlertasTarefas();
+	
+	sincronizarPendenciasRecebimentoTopbar();
+    setInterval(sincronizarPendenciasRecebimentoTopbar, 60000);
 
     if (typeof window.initGlobalBranding === 'function') {
         window.initGlobalBranding();

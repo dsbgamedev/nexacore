@@ -488,6 +488,7 @@
 	        aguardandoRecebimento: ${empty totalAguardandoRecebimento ? 0 : totalAguardandoRecebimento},
 	        pendentesChamado: ${empty totalPendentesChamado ? 0 : totalPendentesChamado},
 	        emTransito: ${empty totalEmTransito ? 0 : totalEmTransito}
+	        recebimentosPendentes: ${empty totalRecebimentosPendentes ? 0 : totalRecebimentosPendentes}
 	    };
 	</script>
     <script src="<%=ctx%>/assets/js/menu.js"></script>

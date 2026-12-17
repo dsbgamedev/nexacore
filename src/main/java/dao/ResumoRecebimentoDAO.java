@@ -17,6 +17,10 @@ import java.util.List;
 public class ResumoRecebimentoDAO {
 
     public ResumoRecebimentoDTO buscarResumo(int idFilial, String tipo, String status, String busca, LocalDate dataFiltro) throws SQLException {
+        return buscarResumo(idFilial, tipo, status, busca, null, dataFiltro);
+    }
+
+    public ResumoRecebimentoDTO buscarResumo(int idFilial, String tipo, String status, String busca, String direcao, LocalDate dataFiltro) throws SQLException {
         LocalDate dataAlvo = (dataFiltro != null) ? dataFiltro : LocalDate.now();
         ResumoRecebimentoDTO dto = new ResumoRecebimentoDTO();
         dto.setDataDiaria(dataAlvo.toString());
@@ -27,73 +31,78 @@ public class ResumoRecebimentoDAO {
 
         String tipoLimpo = RecebimentoUtil.trimToNull(tipo);
         if (tipoLimpo != null && !"TODOS".equalsIgnoreCase(tipoLimpo)) {
-            where.append("AND n.tipo_movimentacao = ? ");
+            where.append("AND (t.codigo = ? OR UPPER(COALESCE(t.descricao, '')) = UPPER(?)) ");
             params.add(tipoLimpo);
+            params.add(tipoLimpo);
+        }
+
+        String direcaoLimpa = RecebimentoUtil.trimToNull(direcao);
+        if (direcaoLimpa != null && !"TODOS".equalsIgnoreCase(direcaoLimpa)) {
+            where.append("AND UPPER(COALESCE(n.direcao, t.direcao_padrao, '')) = ? ");
+            params.add(direcaoLimpa.toUpperCase());
         }
 
         String statusLimpo = RecebimentoUtil.trimToNull(status);
         if (statusLimpo != null && !"TODOS".equalsIgnoreCase(statusLimpo)) {
-            where.append("AND n.status_entrada = ? ");
+            where.append("AND s.codigo = ? ");
             params.add(statusLimpo);
+        } else {
+            where.append("AND COALESCE(s.codigo, '') <> 'CANCELADO' ");
         }
 
         String buscaLimpa = RecebimentoUtil.trimToNull(busca);
         if (buscaLimpa != null) {
             where.append("AND (LOWER(COALESCE(n.numero_nota, '')) LIKE ? " +
                          " OR LOWER(COALESCE(n.pedido_cross, '')) LIKE ? " +
-                         " OR LOWER(COALESCE(n.parceiro_nome, '')) LIKE ?) ");
+                         " OR LOWER(COALESCE(n.parceiro_nome, '')) LIKE ? " +
+                         " OR CAST(n.id AS TEXT) LIKE ?) ");
             String like = "%" + buscaLimpa.toLowerCase() + "%";
+            params.add(like);
             params.add(like);
             params.add(like);
             params.add(like);
         }
 
+        String fromJoins =
+                "FROM controle_recebimento_nota n " +
+                "LEFT JOIN tipo_movimentacao_recebimento t ON t.id = n.id_tipo_movimentacao " +
+                "LEFT JOIN status_recebimento s ON s.id = n.id_status_recebimento ";
+
         String sqlTotais =
                 "SELECT " +
-                "  COALESCE(SUM(CASE WHEN COALESCE(n.direcao, '') = 'RECEBIDA' THEN 1 ELSE 0 END), 0) AS qtd_recebidas, " +
-                "  COALESCE(SUM(CASE WHEN COALESCE(n.direcao, '') = 'RECEBIDA' THEN n.valor_total ELSE 0 END), 0) AS valor_recebidas, " +
-                "  COALESCE(SUM(CASE WHEN COALESCE(n.direcao, '') = 'EMITIDA' THEN 1 ELSE 0 END), 0) AS qtd_emitidas, " +
-                "  COALESCE(SUM(CASE WHEN COALESCE(n.direcao, '') = 'EMITIDA' THEN n.valor_total ELSE 0 END), 0) AS valor_emitidas, " +
+                "  COALESCE(SUM(CASE WHEN COALESCE(n.direcao, t.direcao_padrao, '') = 'RECEBIDA' THEN 1 ELSE 0 END), 0) AS qtd_recebidas, " +
+                "  COALESCE(SUM(CASE WHEN COALESCE(n.direcao, t.direcao_padrao, '') = 'RECEBIDA' THEN n.valor_total ELSE 0 END), 0) AS valor_recebidas, " +
+                "  COALESCE(SUM(CASE WHEN COALESCE(n.direcao, t.direcao_padrao, '') = 'EMITIDA' THEN 1 ELSE 0 END), 0) AS qtd_emitidas, " +
+                "  COALESCE(SUM(CASE WHEN COALESCE(n.direcao, t.direcao_padrao, '') = 'EMITIDA' THEN n.valor_total ELSE 0 END), 0) AS valor_emitidas, " +
                 "  COUNT(*) AS qtd_geral, " +
                 "  COALESCE(SUM(n.valor_total), 0) AS valor_geral, " +
-                "  COALESCE(SUM(CASE WHEN n.status_entrada = 'PENDENTE' THEN 1 ELSE 0 END), 0) AS qtd_pendentes, " +
-                "  COALESCE(SUM(CASE WHEN n.status_entrada = 'PENDENTE' THEN n.valor_total ELSE 0 END), 0) AS valor_pendentes " +
-                "FROM controle_recebimento_nota n " +
+                "  COALESCE(SUM(CASE WHEN COALESCE(s.codigo, '') = 'PENDENTE' THEN 1 ELSE 0 END), 0) AS qtd_pendentes, " +
+                "  COALESCE(SUM(CASE WHEN COALESCE(s.codigo, '') = 'PENDENTE' THEN n.valor_total ELSE 0 END), 0) AS valor_pendentes " +
+                fromJoins +
                 where;
 
         String sqlLinhasTotal =
-                "SELECT COALESCE(n.tipo_movimentacao, 'OUTROS') AS tipo_movimentacao, " +
-                "       COALESCE(n.direcao, 'RECEBIDA') AS direcao, " +
+                "SELECT COALESCE(t.descricao, t.codigo, 'OUTROS') AS tipo_movimentacao, " +
+                "       COALESCE(n.direcao, t.direcao_padrao, 'RECEBIDA') AS direcao, " +
                 "       COUNT(*) AS qtd_notas, " +
                 "       COALESCE(SUM(n.qtd_itens), 0) AS qtd_itens, " +
                 "       COALESCE(SUM(n.valor_total), 0) AS valor_total " +
-                "FROM controle_recebimento_nota n " +
+                fromJoins +
                 where +
-                "GROUP BY COALESCE(n.tipo_movimentacao, 'OUTROS'), COALESCE(n.direcao, 'RECEBIDA') " +
-                "ORDER BY COALESCE(n.direcao, 'RECEBIDA') DESC, COALESCE(n.tipo_movimentacao, 'OUTROS')";
+                "GROUP BY COALESCE(t.descricao, t.codigo, 'OUTROS'), COALESCE(n.direcao, t.direcao_padrao, 'RECEBIDA') " +
+                "ORDER BY COALESCE(n.direcao, t.direcao_padrao, 'RECEBIDA') DESC, COALESCE(t.descricao, t.codigo, 'OUTROS')";
 
-        String sqlLinhasDia =
-                "SELECT COALESCE(n.tipo_movimentacao, 'OUTROS') AS tipo_movimentacao, " +
-                "       COALESCE(n.direcao, 'RECEBIDA') AS direcao, " +
-                "       COUNT(*) AS qtd_notas, " +
-                "       COALESCE(SUM(n.qtd_itens), 0) AS qtd_itens, " +
-                "       COALESCE(SUM(n.valor_total), 0) AS valor_total " +
-                "FROM controle_recebimento_nota n " +
-                where +
-                "AND COALESCE(n.data_lancamento, n.data_recebida, n.data_emissao) = ? ";
-
-        // Ajusta GROUP BY e ORDER BY antes do fechamento
         String sqlDiaFinal =
-                "SELECT COALESCE(n.tipo_movimentacao, 'OUTROS') AS tipo_movimentacao, " +
-                "       COALESCE(n.direcao, 'RECEBIDA') AS direcao, " +
+                "SELECT COALESCE(t.descricao, t.codigo, 'OUTROS') AS tipo_movimentacao, " +
+                "       COALESCE(n.direcao, t.direcao_padrao, 'RECEBIDA') AS direcao, " +
                 "       COUNT(*) AS qtd_notas, " +
                 "       COALESCE(SUM(n.qtd_itens), 0) AS qtd_itens, " +
                 "       COALESCE(SUM(n.valor_total), 0) AS valor_total " +
-                "FROM controle_recebimento_nota n " +
+                fromJoins +
                 where +
                 "AND COALESCE(n.data_lancamento, n.data_recebida, n.data_emissao) = ? " +
-                "GROUP BY COALESCE(n.tipo_movimentacao, 'OUTROS'), COALESCE(n.direcao, 'RECEBIDA') " +
-                "ORDER BY COALESCE(n.tipo_movimentacao, 'OUTROS')";
+                "GROUP BY COALESCE(t.descricao, t.codigo, 'OUTROS'), COALESCE(n.direcao, t.direcao_padrao, 'RECEBIDA') " +
+                "ORDER BY COALESCE(t.descricao, t.codigo, 'OUTROS')";
 
         try (Connection conn = Conexao.conectar()) {
             try (PreparedStatement ps = conn.prepareStatement(sqlTotais)) {

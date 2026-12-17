@@ -4,17 +4,25 @@
 <%
     String ctx = request.getContextPath();
     Usuario usuarioResumo = (Usuario) session.getAttribute("usuarioLogado");
+    String loginUsuarioResumo = "";
     int idFilialAtual = 6;
     if (usuarioResumo != null) {
         try {
-            Object filialAttr = session.getAttribute("idFilialAtiva");
-            if (filialAttr != null) {
-                idFilialAtual = Integer.parseInt(String.valueOf(filialAttr));
-            }
+            loginUsuarioResumo = usuarioResumo.getUsername();
         } catch (Exception ignored) {
         }
     }
+    try {
+        Object filialAttr = session.getAttribute("idFilialAtiva");
+        if (filialAttr != null) {
+            idFilialAtual = Integer.parseInt(String.valueOf(filialAttr));
+        }
+    } catch (Exception ignored) {
+    }
 %>
+<c:if test="${empty sessionScope.usuarioLogado}">
+    <c:redirect url="${pageContext.request.contextPath}/LoginServlet?message=session_expired"/>
+</c:if>
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -27,7 +35,10 @@
     <link rel="stylesheet" href="<%=ctx%>/assets/css/menu.css">
     <link rel="stylesheet" href="<%=ctx%>/assets/css/resumo-recebimento.css">
 </head>
-<body class="nexacore-layout" data-app-context-path="<%=ctx%>" data-id-filial="<%=idFilialAtual%>">
+<body class="nexacore-layout"
+      data-app-context-path="<%=ctx%>"
+      data-id-filial="<%=idFilialAtual%>"
+      data-usuario-logado="<%=loginUsuarioResumo != null ? loginUsuarioResumo : ""%>">
     <jsp:include page="/WEB-INF/jsp/layout/sidebar.jsp" />
 
     <main id="main-content" class="nexacore-main">
@@ -188,6 +199,7 @@
                 </div>
             </div>
         </div>
+        <jsp:include page="/WEB-INF/jsp/layout/footer.jsp" />
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

@@ -11,8 +11,14 @@ public class RecebimentoMovimentacao {
     private String sufixo;
     private Long idFornecedor;
     private String parceiroNome;
+
+    private Integer idTipoMovimentacao;
+    private String tipoCodigo;
+    private String tipoDescricao;
     private String tipoMovimentacao;
+
     private String direcao;
+
     private String numeroNota;
     private String pedidoCross;
     private LocalDate dataEmissao;
@@ -20,8 +26,16 @@ public class RecebimentoMovimentacao {
     private LocalDate dataLancamento;
     private BigDecimal qtdItens;
     private BigDecimal valorTotal;
+
     private String responsavel;
+    private String usuarioOperacao;
+    private String finalizadoEm;
+
+    private Integer idStatusRecebimento;
+    private String statusCodigo;
+    private String statusDescricao;
     private String statusEntrada;
+
     private String motivoPendencia;
     private String observacao;
     private Integer qtdAnexos;
@@ -43,6 +57,15 @@ public class RecebimentoMovimentacao {
 
     public String getParceiroNome() { return parceiroNome; }
     public void setParceiroNome(String parceiroNome) { this.parceiroNome = parceiroNome; }
+
+    public Integer getIdTipoMovimentacao() { return idTipoMovimentacao; }
+    public void setIdTipoMovimentacao(Integer idTipoMovimentacao) { this.idTipoMovimentacao = idTipoMovimentacao; }
+
+    public String getTipoCodigo() { return tipoCodigo; }
+    public void setTipoCodigo(String tipoCodigo) { this.tipoCodigo = tipoCodigo; }
+
+    public String getTipoDescricao() { return tipoDescricao; }
+    public void setTipoDescricao(String tipoDescricao) { this.tipoDescricao = tipoDescricao; }
 
     public String getTipoMovimentacao() { return tipoMovimentacao; }
     public void setTipoMovimentacao(String tipoMovimentacao) { this.tipoMovimentacao = tipoMovimentacao; }
@@ -73,6 +96,21 @@ public class RecebimentoMovimentacao {
 
     public String getResponsavel() { return responsavel; }
     public void setResponsavel(String responsavel) { this.responsavel = responsavel; }
+
+    public String getUsuarioOperacao() { return usuarioOperacao; }
+    public void setUsuarioOperacao(String usuarioOperacao) { this.usuarioOperacao = usuarioOperacao; }
+
+    public String getFinalizadoEm() { return finalizadoEm; }
+    public void setFinalizadoEm(String finalizadoEm) { this.finalizadoEm = finalizadoEm; }
+
+    public Integer getIdStatusRecebimento() { return idStatusRecebimento; }
+    public void setIdStatusRecebimento(Integer idStatusRecebimento) { this.idStatusRecebimento = idStatusRecebimento; }
+
+    public String getStatusCodigo() { return statusCodigo; }
+    public void setStatusCodigo(String statusCodigo) { this.statusCodigo = statusCodigo; }
+
+    public String getStatusDescricao() { return statusDescricao; }
+    public void setStatusDescricao(String statusDescricao) { this.statusDescricao = statusDescricao; }
 
     public String getStatusEntrada() { return statusEntrada; }
     public void setStatusEntrada(String statusEntrada) { this.statusEntrada = statusEntrada; }
