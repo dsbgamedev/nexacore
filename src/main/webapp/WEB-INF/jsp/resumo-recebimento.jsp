@@ -61,6 +61,30 @@
                 </div>
             </div>
 
+            <!-- FILTRO DE PERÍODO (1º DIA DO MÊS ATÉ HOJE) -->
+            <div class="card resumo-panel mb-4">
+                <div class="card-body py-3">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-sm-6 col-md-3">
+                            <label for="resumoDataInicio" class="form-label small fw-semibold mb-1">Data Início</label>
+                            <input type="date" id="resumoDataInicio" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-sm-6 col-md-3">
+                            <label for="resumoDataFim" class="form-label small fw-semibold mb-1">Data Fim</label>
+                            <input type="date" id="resumoDataFim" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-sm-12 col-md-6 d-flex flex-wrap gap-2">
+                            <button type="button" id="btnFiltrarPeriodo" class="btn btn-sm btn-dark">
+                                <i class="bi bi-funnel"></i> Filtrar
+                            </button>
+                            <button type="button" id="btnMesAtual" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-calendar-check"></i> Mês Atual
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- 4 CARDS SUPERIORES -->
             <div class="row g-3 mb-4">
                 <div class="col-md-3">
@@ -84,7 +108,7 @@
                 <div class="col-md-3">
                     <div class="card resumo-kpi-card kpi-geral h-100">
                         <div class="card-body">
-                            <div class="kpi-label text-secondary">TOTAL GERAL ACUMULADO</div>
+                            <div class="kpi-label text-secondary">TOTAL GERAL NO PERÍODO</div>
                             <div class="kpi-value mt-2" id="cardQtdGeral">0 notas</div>
                             <div class="kpi-sub text-dark mt-1" id="cardValorGeral">R$ 0,00</div>
                         </div>

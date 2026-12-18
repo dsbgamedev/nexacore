@@ -54,7 +54,6 @@
             </div>
 
             <!-- Cards de resumo -->
-            <!-- Cards de resumo -->
             <div class="row g-3 mb-4 row-cols-1 row-cols-sm-2 row-cols-xl-5 recebimento-resumo-grid">
                 <div class="col">
                     <div class="card shadow-sm h-100">
@@ -96,12 +95,22 @@
                         </div>
                     </div>
                 </div>
+                
             </div>
-
+			
+            <!-- Filtros -->
             <!-- Filtros -->
             <div class="card shadow-sm mb-4">
                 <div class="card-body row g-2 align-items-end">
-                    <div class="col-md-3">
+                    <div class="col-md-2">
+                        <label for="filtroDataInicio" class="form-label small fw-semibold">Data Início</label>
+                        <input type="date" class="form-control form-control-sm" id="filtroDataInicio" name="filtroDataInicio">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="filtroDataFim" class="form-label small fw-semibold">Data Fim</label>
+                        <input type="date" class="form-control form-control-sm" id="filtroDataFim" name="filtroDataFim">
+                    </div>
+                    <div class="col-md-4">
                         <label for="filtroTipo" class="form-label small fw-semibold">Tipo de Movimentação</label>
                         <select id="filtroTipo" class="form-select form-select-sm">
                             <option value="TODOS">Todos os tipos</option>
@@ -113,13 +122,14 @@
                             <option value="TODOS">Todos</option>
                         </select>
                     </div>
-                    <div class="col-md-4">
-                        <label for="filtroBusca" class="form-label small fw-semibold">Buscar ID, NF, Pedido ou Parceiro</label>
-                        <input id="filtroBusca" type="text" class="form-control form-control-sm" placeholder="Ex.: 1, 648376, 2815675, BASTON...">
-                    </div>
-                    <div class="col-md-3 d-flex gap-2">
+                    <div class="col-md-2 d-flex gap-2">
                         <button id="btnFiltrar" type="button" class="btn btn-dark btn-sm w-100">Filtrar</button>
                         <button id="btnLimpar" type="button" class="btn btn-outline-secondary btn-sm">Limpar</button>
+                    </div>
+
+                    <div class="col-12">
+                        <label for="filtroBusca" class="form-label small fw-semibold">Buscar ID, NF, Pedido ou Parceiro</label>
+                        <input id="filtroBusca" type="text" class="form-control form-control-sm" placeholder="Ex.: 1, 648376, 2815675, BASTON...">
                     </div>
                 </div>
             </div>

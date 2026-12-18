@@ -62,9 +62,19 @@ public class ResumoRecebimentoServlet extends HttpServlet {
         String busca = req.getParameter("busca");
         String direcao = req.getParameter("direcao");
         LocalDate dataFiltro = RecebimentoUtil.parseLocalDateOrNull(req.getParameter("data"));
+        LocalDate dataInicio = RecebimentoUtil.parseLocalDateOrNull(req.getParameter("dataInicio"));
+        LocalDate dataFim = RecebimentoUtil.parseLocalDateOrNull(req.getParameter("dataFim"));
+
+        if (dataInicio != null && dataFim != null && dataInicio.isAfter(dataFim)) {
+            LocalDate tmp = dataInicio;
+            dataInicio = dataFim;
+            dataFim = tmp;
+        }
 
         try {
-            ResumoRecebimentoDTO dados = dao.buscarResumo(idFilial, tipo, status, busca, direcao, dataFiltro);
+            ResumoRecebimentoDTO dados = dao.buscarResumo(
+                    idFilial, tipo, status, busca, direcao, dataFiltro, dataInicio, dataFim
+            );
             resp.getWriter().write(gson.toJson(dados));
         } catch (Exception e) {
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);

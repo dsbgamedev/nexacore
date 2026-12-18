@@ -4,6 +4,19 @@ const usuarioLogadoSessao = document.body.dataset.usuarioLogado || "";
 const API_CONTROLE = `${ctxPath}/api/controle-recebimento`;
 const AJAX_HEADERS = { "X-Requested-With": "XMLHttpRequest" };
 
+const MAPA_ORIGEM_PARA_ID_FILIAL = {
+    "151": "6",  // CAR
+    "161": "7",  // SSA
+    "162": "8",  // RIB
+    "171": "9",  // RS
+    "181": "10", // CAM
+    "101": "1",  // TOC
+    "111": "2",  // GOI
+    "121": "3",  // RIO
+    "131": "4",  // ITA
+    "141": "5"   // BHZ
+};
+
 let colunaOrdenacao = "id";
 let direcaoOrdenacao = "desc"; // "asc" ou "desc"
 let cacheRegistros = [];
@@ -53,18 +66,49 @@ const obterDataHojeIso = () => {
     return `${ano}-${mes}-${dia}`;
 };
 
-const MAPA_ORIGEM_PARA_ID_FILIAL = {
-    "151": "6",  // CAR
-    "161": "7",  // SSA
-    "162": "8",  // RIB
-    "171": "9",  // RS
-    "181": "10", // CAM
-    "101": "1",  // TOC
-    "111": "2",  // GOI
-    "121": "3",  // RIO
-    "131": "4",  // ITA
-    "141": "5"   // BHZ
-};
+function normalizarBuscaTexto(valor) {
+    return String(valor ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
+}
+
+function itemCorrespondeBusca(item, termoBusca) {
+    const termo = normalizarBuscaTexto(termoBusca);
+    if (!termo) return true;
+
+    const dataIso = item.dataLancamento || item.dataRecebida || item.dataEmissao || "";
+    const camposVisiveis = [
+        item.id ? `#${item.id}` : "",
+        item.id,
+        item.tipoDescricao,
+        item.tipoCodigo,
+        item.tipoMovimentacao,
+        item.direcao,
+        item.parceiroNome,
+        item.numeroNota,
+        item.pedidoCross,
+        dataIso,
+        formatarDataBr(dataIso),
+        item.qtdItens,
+        formatarQtd(item.qtdItens),
+        item.valorTotal,
+        formatarMoeda(item.valorTotal),
+        item.usuarioOperacao,
+        item.responsavel,
+        item.statusDescricao,
+        item.statusCodigo,
+        item.statusEntrada,
+        item.motivoPendencia,
+        item.observacao,
+        item.qtdAnexos ?? item.totalAnexos
+    ];
+
+    const agregado = normalizarBuscaTexto(camposVisiveis.join(" "));
+    const tokens = termo.split(/\s+/).filter(Boolean);
+    return tokens.every((tok) => agregado.includes(tok));
+}
 
 function apenasDigitos(valor) {
     return String(valor || "").replace(/\D+/g, "");
@@ -468,7 +512,7 @@ function renderizarPaginacao(totalItens, totalPaginas) {
 }
 
 function renderizarTabela(registros) {
-	atualizarCabecalhosOrdenacao();
+    atualizarCabecalhosOrdenacao();
     const tbody = document.getElementById("corpoTabelaRecebimento");
     const lista = ordenarRegistros(registros);
     atualizarKpis(lista);
@@ -537,7 +581,7 @@ function renderizarTabela(registros) {
                 <td class="text-end fw-semibold text-nowrap" title="${escapeHtml(formatarMoeda(item.valorTotal))}">${formatarMoeda(item.valorTotal)}</td>
                 <td title="${escapeHtml(usuarioResumo)}">${usuarioCol}</td>
                 <td class="text-nowrap">${badgeStatusHtml(statusCod, statusDesc)}</td>
-				<td class="text-nowrap">
+                <td class="text-nowrap">
                     ${podeAnexarFoto ? `
                         <button type="button" class="btn btn-outline-secondary btn-sm btn-foto" data-id="${escapeHtml(id)}" title="Gerenciar / anexar foto">
                             <i class="bi bi-camera"></i> ${escapeHtml(qtdFotos)}
@@ -586,12 +630,12 @@ function renderizarTabela(registros) {
     tbody.querySelectorAll(".btn-excluir").forEach((btn) => {
         btn.addEventListener("click", () => excluirMovimentacao(Number(btn.dataset.id)));
     });
-	
-	tbody.querySelectorAll(".btn-foto").forEach((btn) => {
+
+    tbody.querySelectorAll(".btn-foto").forEach((btn) => {
         btn.addEventListener("click", () => abrirModalFoto(Number(btn.dataset.id)));
     });
-	
-	tbody.querySelectorAll(".btn-ver-foto").forEach((btn) => {
+
+    tbody.querySelectorAll(".btn-ver-foto").forEach((btn) => {
         btn.addEventListener("click", () => abrirVisualizacaoAnexos(Number(btn.dataset.id)));
     });
 }
@@ -683,12 +727,31 @@ async function abrirVisualizacaoAnexos(idNota) {
 }
 
 async function carregarRegistros() {
+    const filtroDataInicioEl = document.getElementById("filtroDataInicio");
+    const filtroDataFimEl = document.getElementById("filtroDataFim");
+
+    let dataInicio = filtroDataInicioEl?.value || "";
+    let dataFim = filtroDataFimEl?.value || "";
+
+    // Se o usuário inverter as datas, normaliza para não retornar vazio por engano
+    if (dataInicio && dataFim && dataInicio > dataFim) {
+        const temp = dataInicio;
+        dataInicio = dataFim;
+        dataFim = temp;
+        if (filtroDataInicioEl) filtroDataInicioEl.value = dataInicio;
+        if (filtroDataFimEl) filtroDataFimEl.value = dataFim;
+    }
+
+    const termoBusca = (document.getElementById("filtroBusca")?.value || "").trim();
+
     const params = new URLSearchParams({
         idFilial: obterFilialAtiva(),
         tipo: document.getElementById("filtroTipo")?.value || "TODOS",
         status: document.getElementById("filtroStatus")?.value || "ATIVOS",
-        busca: (document.getElementById("filtroBusca")?.value || "").trim()
+        busca: termoBusca
     });
+    if (dataInicio) params.set("dataInicio", dataInicio);
+    if (dataFim) params.set("dataFim", dataFim);
 
     const tbody = document.getElementById("corpoTabelaRecebimento");
     try {
@@ -701,10 +764,19 @@ async function carregarRegistros() {
             throw new Error(dados.erro || `HTTP ${resp.status}`);
         }
 
-        cacheRegistros = Array.isArray(dados) ? dados : [];
+        const todos = Array.isArray(dados) ? dados : [];
+
+        cacheRegistros = todos.filter((item) => {
+            const dataItem = String(item.dataLancamento || item.dataRecebida || item.dataEmissao || "").slice(0, 10);
+            if (dataInicio && (!dataItem || dataItem < dataInicio)) return false;
+            if (dataFim && (!dataItem || dataItem > dataFim)) return false;
+            if (!itemCorrespondeBusca(item, termoBusca)) return false;
+            return true;
+        });
+
         paginaAtual = 1;
         renderizarTabela(cacheRegistros);
-		if (typeof sincronizarPendenciasRecebimentoTopbar === "function") {
+        if (typeof sincronizarPendenciasRecebimentoTopbar === "function") {
             sincronizarPendenciasRecebimentoTopbar();
         }
     } catch (err) {
@@ -780,7 +852,7 @@ function abrirModalNovo() {
     document.getElementById("tituloModalMovimentacao").textContent = "Nova Movimentação";
     document.getElementById("movDataLancamento").value = obterDataHojeIso();
     document.getElementById("movQtdItens").value = "1";
-    document.getElementById("movValorTotal").value = "0.00";
+    document.getElementById("movValorTotal").value = "0,00";
     if (usuarioLogadoSessao) {
         document.getElementById("movResponsavel").value = usuarioLogadoSessao;
     }
@@ -823,10 +895,10 @@ async function abrirModalEdicao(idNota) {
     document.getElementById("movDirecao").value = item.direcao || "RECEBIDA";
     document.getElementById("movStatus").value = item.statusCodigo || item.statusEntrada || "PENDENTE";
     document.getElementById("movParceiro").value = item.parceiroNome || "";
-    document.getElementById("movNumeroNota").value = item.numeroNota || "";
+    document.getElementById("movNumeroNota").value = apenasDigitos(item.numeroNota || "");
     document.getElementById("movPedidoCross").value = item.pedidoCross || "";
     document.getElementById("movDataLancamento").value = item.dataLancamento || obterDataHojeIso();
-    document.getElementById("movQtdItens").value = item.qtdItens ?? 1;
+    document.getElementById("movQtdItens").value = apenasDigitos(item.qtdItens ?? 1) || "1";
     document.getElementById("movValorTotal").value = formatarNumeroParaInputMoeda(item.valorTotal);
     document.getElementById("movResponsavel").value = item.responsavel || usuarioLogadoSessao || "";
     document.getElementById("movMotivoPendencia").value = item.motivoPendencia || "";
@@ -848,7 +920,10 @@ async function salvarMovimentacao(event) {
     const pedidoCross = (document.getElementById("movPedidoCross")?.value || "").trim();
     const dataLancamento = (document.getElementById("movDataLancamento")?.value || "").trim();
     const qtdRaw = (document.getElementById("movQtdItens")?.value || "").trim();
-    const valorRaw = (document.getElementById("movValorTotal")?.value || "").trim().replace(",", ".");
+    const valorRaw = (document.getElementById("movValorTotal")?.value || "")
+        .trim()
+        .replace(/\./g, "")
+        .replace(",", ".");
     const responsavel = (document.getElementById("movResponsavel")?.value || "").trim();
     const motivoPendencia = (document.getElementById("movMotivoPendencia")?.value || "").trim();
 
@@ -1081,9 +1156,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     modalFotoInstance = new bootstrap.Modal(document.getElementById("modalFoto"));
 
     configurarNavegacaoPorEnter();
-	configurarMascarasCamposNumericos();
-	
-	document.getElementById("btnLimparMovimentacao")?.addEventListener("click", limparCamposModalMovimentacao);
+    configurarMascarasCamposNumericos();
+
+    const hojeIso = obterDataHojeIso();
+    const filtroDataInicio = document.getElementById("filtroDataInicio");
+    const filtroDataFim = document.getElementById("filtroDataFim");
+    if (filtroDataInicio && !filtroDataInicio.value) {
+        filtroDataInicio.value = hojeIso;
+    }
+    if (filtroDataFim && !filtroDataFim.value) {
+        filtroDataFim.value = hojeIso;
+    }
+
+    document.getElementById("btnLimparMovimentacao")?.addEventListener("click", limparCamposModalMovimentacao);
 
     document.getElementById("fotoArquivo")?.addEventListener("change", async (e) => {
         const input = e.target;
@@ -1125,14 +1210,35 @@ document.addEventListener("DOMContentLoaded", async () => {
         document.getElementById("filtroTipo").value = "TODOS";
         document.getElementById("filtroStatus").value = "ATIVOS";
         document.getElementById("filtroBusca").value = "";
+
+        const hojeLimpar = obterDataHojeIso();
+        const fIni = document.getElementById("filtroDataInicio");
+        const fFim = document.getElementById("filtroDataFim");
+        if (fIni) fIni.value = hojeLimpar;
+        if (fFim) fFim.value = hojeLimpar;
+
         carregarRegistros();
     });
 
-    document.getElementById("filtroBusca")?.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
+    const camposFiltroEnter = [
+        "filtroDataInicio",
+        "filtroDataFim",
+        "filtroTipo",
+        "filtroStatus",
+        "filtroBusca"
+    ];
+
+    camposFiltroEnter.forEach((id) => {
+        document.getElementById(id)?.addEventListener("keydown", (e) => {
+            if (e.key !== "Enter") return;
             e.preventDefault();
-            carregarRegistros();
-        }
+            const btnFiltrar = document.getElementById("btnFiltrar");
+            if (btnFiltrar && !btnFiltrar.disabled) {
+                btnFiltrar.click();
+            } else {
+                carregarRegistros();
+            }
+        });
     });
 
     const selectFilialTopo = encontrarSelectFilial();

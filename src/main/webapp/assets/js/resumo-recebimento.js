@@ -5,6 +5,7 @@ const AJAX_HEADERS = { "X-Requested-With": "XMLHttpRequest" };
 let tipoSelecionado = "";
 let tipoRotuloSelecionado = "";
 let direcaoSelecionada = "";
+let periodoEditadoManualmente = false;
 
 const formatarMoeda = (valor) =>
     Number(valor || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -20,12 +21,18 @@ const formatarDataBr = (isoDate) => {
     return `${dia}/${mes}/${ano}`;
 };
 
-const obterDataHojeIso = () => {
-    const hoje = new Date();
-    const ano = hoje.getFullYear();
-    const mes = String(hoje.getMonth() + 1).padStart(2, "0");
-    const dia = String(hoje.getDate()).padStart(2, "0");
+const formatarDataLocalIso = (data) => {
+    const ano = data.getFullYear();
+    const mes = String(data.getMonth() + 1).padStart(2, "0");
+    const dia = String(data.getDate()).padStart(2, "0");
     return `${ano}-${mes}-${dia}`;
+};
+
+const obterDataHojeIso = () => formatarDataLocalIso(new Date());
+
+const obterPrimeiroDiaMesIso = () => {
+    const hoje = new Date();
+    return formatarDataLocalIso(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
 };
 
 function escapeHtml(texto) {
@@ -88,6 +95,34 @@ function obterFilialAtiva() {
     return normalizarIdFilial(document.body.dataset.idFilial || "6");
 }
 
+function normalizarIntervaloDatas(dataInicio, dataFim) {
+    let ini = dataInicio || obterPrimeiroDiaMesIso();
+    let fim = dataFim || obterDataHojeIso();
+    if (ini && fim && ini > fim) {
+        const tmp = ini;
+        ini = fim;
+        fim = tmp;
+    }
+    return { dataInicio: ini, dataFim: fim };
+}
+
+function aplicarPeriodoMesAtual(forcar = false) {
+    const inputIni = document.getElementById("resumoDataInicio");
+    const inputFim = document.getElementById("resumoDataFim");
+    const inicioMes = obterPrimeiroDiaMesIso();
+    const hoje = obterDataHojeIso();
+
+    if (inputIni && (forcar || !periodoEditadoManualmente || !inputIni.value)) {
+        inputIni.value = inicioMes;
+    }
+    if (inputFim && (forcar || !periodoEditadoManualmente || !inputFim.value)) {
+        inputFim.value = hoje;
+    }
+    if (forcar) {
+        periodoEditadoManualmente = false;
+    }
+}
+
 function atualizarIndicadorFiltro() {
     const badge = document.getElementById("filtroAtivoBadge");
     const btnLimpar = document.getElementById("btnLimparFiltroLinha");
@@ -131,7 +166,7 @@ function renderizarResumoTotal(dados) {
     if (recebidas.length === 0 && emitidas.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="3" class="text-center py-4 text-muted">Nenhuma movimentação encontrada para esta filial.</td>
+                <td colspan="3" class="text-center py-4 text-muted">Nenhuma movimentação encontrada para o período nesta filial.</td>
             </tr>
         `;
         return;
@@ -251,11 +286,20 @@ function renderizarResumoDiario(dados) {
 
 async function carregarResumo() {
     const inputData = document.getElementById("filtroDataDiaria");
+    const inputIni = document.getElementById("resumoDataInicio");
+    const inputFim = document.getElementById("resumoDataFim");
+
     const dataValor = inputData?.value || obterDataHojeIso();
+    const { dataInicio, dataFim } = normalizarIntervaloDatas(inputIni?.value, inputFim?.value);
+
+    if (inputIni) inputIni.value = dataInicio;
+    if (inputFim) inputFim.value = dataFim;
 
     const params = new URLSearchParams({
         idFilial: obterFilialAtiva(),
-        data: dataValor
+        data: dataValor,
+        dataInicio,
+        dataFim
     });
     if (tipoSelecionado) {
         params.set("tipo", tipoSelecionado);
@@ -266,7 +310,8 @@ async function carregarResumo() {
 
     try {
         const resp = await fetch(`${API_RESUMO}?${params.toString()}`, {
-            headers: AJAX_HEADERS
+            headers: AJAX_HEADERS,
+            cache: "no-store"
         });
         const dados = await resp.json();
 
@@ -278,7 +323,17 @@ async function carregarResumo() {
             inputData.value = dados.dataDiaria;
         }
 
-        renderizarCards(dados);
+        renderizarCards({
+            qtdRecebidas: dados.qtdRecebidas ?? 0,
+            valorRecebidas: dados.valorRecebidas ?? 0,
+            qtdEmitidas: dados.qtdEmitidas ?? 0,
+            valorEmitidas: dados.valorEmitidas ?? 0,
+            qtdGeral: dados.qtdGeral ?? 0,
+            valorGeral: dados.valorGeral ?? 0,
+            dataDiaria: dados.dataDiaria || dataValor,
+            qtdDia: dados.qtdDia ?? 0,
+            valorDia: dados.valorDia ?? 0
+        });
         renderizarResumoTotal(dados);
         renderizarResumoDiario(dados);
     } catch (err) {
@@ -292,11 +347,55 @@ async function carregarResumo() {
     }
 }
 
+document.addEventListener("click", (event) => {
+    const btnFiltrar = event.target.closest("#btnFiltrarPeriodo");
+    if (btnFiltrar) {
+        event.preventDefault();
+        periodoEditadoManualmente = true;
+        carregarResumo();
+        return;
+    }
+
+    const btnMesAtual = event.target.closest("#btnMesAtual");
+    if (btnMesAtual) {
+        event.preventDefault();
+        aplicarPeriodoMesAtual(true);
+        carregarResumo();
+    }
+});
+	
 document.addEventListener("DOMContentLoaded", () => {
     const inputData = document.getElementById("filtroDataDiaria");
+    const inputIni = document.getElementById("resumoDataInicio");
+    const inputFim = document.getElementById("resumoDataFim");
+
     if (inputData && !inputData.value) {
         inputData.value = obterDataHojeIso();
     }
+    aplicarPeriodoMesAtual(true);
+
+    [inputIni, inputFim].forEach((el) => {
+        el?.addEventListener("change", () => {
+            periodoEditadoManualmente = true;
+            carregarResumo();
+        });
+        el?.addEventListener("keydown", (e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            periodoEditadoManualmente = true;
+            carregarResumo();
+        });
+    });
+
+    document.getElementById("btnFiltrarPeriodo")?.addEventListener("click", () => {
+        periodoEditadoManualmente = true;
+        carregarResumo();
+    });
+
+    document.getElementById("btnMesAtual")?.addEventListener("click", () => {
+        aplicarPeriodoMesAtual(true);
+        carregarResumo();
+    });
 
     document.getElementById("btnFiltrarDiario")?.addEventListener("click", carregarResumo);
     document.getElementById("btnHojeDiario")?.addEventListener("click", () => {
@@ -312,6 +411,16 @@ document.addEventListener("DOMContentLoaded", () => {
         direcaoSelecionada = "";
         atualizarIndicadorFiltro();
         carregarResumo();
+    });
+
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState !== "visible" || periodoEditadoManualmente) return;
+        const inicioEsperado = obterPrimeiroDiaMesIso();
+        const hojeEsperado = obterDataHojeIso();
+        if (inputIni?.value !== inicioEsperado || inputFim?.value !== hojeEsperado) {
+            aplicarPeriodoMesAtual(true);
+            carregarResumo();
+        }
     });
 
     const selectFilialTopo = encontrarSelectFilial();

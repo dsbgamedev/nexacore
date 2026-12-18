@@ -17,50 +17,87 @@ import java.util.List;
 public class ResumoRecebimentoDAO {
 
     public ResumoRecebimentoDTO buscarResumo(int idFilial, String tipo, String status, String busca, LocalDate dataFiltro) throws SQLException {
-        return buscarResumo(idFilial, tipo, status, busca, null, dataFiltro);
+        return buscarResumo(idFilial, tipo, status, busca, null, dataFiltro, null, null);
     }
 
     public ResumoRecebimentoDTO buscarResumo(int idFilial, String tipo, String status, String busca, String direcao, LocalDate dataFiltro) throws SQLException {
+        return buscarResumo(idFilial, tipo, status, busca, direcao, dataFiltro, null, null);
+    }
+
+    public ResumoRecebimentoDTO buscarResumo(
+            int idFilial,
+            String tipo,
+            String status,
+            String busca,
+            String direcao,
+            LocalDate dataFiltro,
+            LocalDate dataInicio,
+            LocalDate dataFim
+    ) throws SQLException {
         LocalDate dataAlvo = (dataFiltro != null) ? dataFiltro : LocalDate.now();
+        LocalDate inicioPeriodo = dataInicio;
+        LocalDate fimPeriodo = dataFim;
+        if (inicioPeriodo != null && fimPeriodo != null && inicioPeriodo.isAfter(fimPeriodo)) {
+            LocalDate tmp = inicioPeriodo;
+            inicioPeriodo = fimPeriodo;
+            fimPeriodo = tmp;
+        }
+
         ResumoRecebimentoDTO dto = new ResumoRecebimentoDTO();
         dto.setDataDiaria(dataAlvo.toString());
 
-        StringBuilder where = new StringBuilder("WHERE n.id_filial = ? ");
-        List<Object> params = new ArrayList<>();
-        params.add(idFilial);
+        StringBuilder whereBase = new StringBuilder("WHERE n.id_filial = ? ");
+        List<Object> paramsBase = new ArrayList<>();
+        paramsBase.add(idFilial);
 
         String tipoLimpo = RecebimentoUtil.trimToNull(tipo);
         if (tipoLimpo != null && !"TODOS".equalsIgnoreCase(tipoLimpo)) {
-            where.append("AND (t.codigo = ? OR UPPER(COALESCE(t.descricao, '')) = UPPER(?)) ");
-            params.add(tipoLimpo);
-            params.add(tipoLimpo);
+            whereBase.append("AND (t.codigo = ? OR UPPER(COALESCE(t.descricao, '')) = UPPER(?)) ");
+            paramsBase.add(tipoLimpo);
+            paramsBase.add(tipoLimpo);
         }
 
         String direcaoLimpa = RecebimentoUtil.trimToNull(direcao);
         if (direcaoLimpa != null && !"TODOS".equalsIgnoreCase(direcaoLimpa)) {
-            where.append("AND UPPER(COALESCE(n.direcao, t.direcao_padrao, '')) = ? ");
-            params.add(direcaoLimpa.toUpperCase());
+            whereBase.append("AND UPPER(COALESCE(n.direcao, t.direcao_padrao, '')) = ? ");
+            paramsBase.add(direcaoLimpa.toUpperCase());
         }
 
         String statusLimpo = RecebimentoUtil.trimToNull(status);
         if (statusLimpo != null && !"TODOS".equalsIgnoreCase(statusLimpo)) {
-            where.append("AND s.codigo = ? ");
-            params.add(statusLimpo);
+            whereBase.append("AND s.codigo = ? ");
+            paramsBase.add(statusLimpo);
         } else {
-            where.append("AND COALESCE(s.codigo, '') <> 'CANCELADO' ");
+            whereBase.append("AND COALESCE(s.codigo, '') <> 'CANCELADO' ");
         }
 
         String buscaLimpa = RecebimentoUtil.trimToNull(busca);
         if (buscaLimpa != null) {
-            where.append("AND (LOWER(COALESCE(n.numero_nota, '')) LIKE ? " +
+            whereBase.append("AND (LOWER(COALESCE(n.numero_nota, '')) LIKE ? " +
                          " OR LOWER(COALESCE(n.pedido_cross, '')) LIKE ? " +
                          " OR LOWER(COALESCE(n.parceiro_nome, '')) LIKE ? " +
                          " OR CAST(n.id AS TEXT) LIKE ?) ");
             String like = "%" + buscaLimpa.toLowerCase() + "%";
-            params.add(like);
-            params.add(like);
-            params.add(like);
-            params.add(like);
+            paramsBase.add(like);
+            paramsBase.add(like);
+            paramsBase.add(like);
+            paramsBase.add(like);
+        }
+
+        StringBuilder wherePeriodo = new StringBuilder(whereBase);
+        List<Object> paramsPeriodo = new ArrayList<>(paramsBase);
+
+        String exprData = "COALESCE(n.data_lancamento, n.data_recebida, n.data_emissao)";
+        if (inicioPeriodo != null && fimPeriodo != null) {
+            wherePeriodo.append("AND ").append(exprData).append(" BETWEEN ? AND ? ");
+            paramsPeriodo.add(Date.valueOf(inicioPeriodo));
+            paramsPeriodo.add(Date.valueOf(fimPeriodo));
+        } else if (inicioPeriodo != null) {
+            wherePeriodo.append("AND ").append(exprData).append(" >= ? ");
+            paramsPeriodo.add(Date.valueOf(inicioPeriodo));
+        } else if (fimPeriodo != null) {
+            wherePeriodo.append("AND ").append(exprData).append(" <= ? ");
+            paramsPeriodo.add(Date.valueOf(fimPeriodo));
         }
 
         String fromJoins =
@@ -79,7 +116,7 @@ public class ResumoRecebimentoDAO {
                 "  COALESCE(SUM(CASE WHEN COALESCE(s.codigo, '') = 'PENDENTE' THEN 1 ELSE 0 END), 0) AS qtd_pendentes, " +
                 "  COALESCE(SUM(CASE WHEN COALESCE(s.codigo, '') = 'PENDENTE' THEN n.valor_total ELSE 0 END), 0) AS valor_pendentes " +
                 fromJoins +
-                where;
+                wherePeriodo;
 
         String sqlLinhasTotal =
                 "SELECT COALESCE(t.descricao, t.codigo, 'OUTROS') AS tipo_movimentacao, " +
@@ -88,7 +125,7 @@ public class ResumoRecebimentoDAO {
                 "       COALESCE(SUM(n.qtd_itens), 0) AS qtd_itens, " +
                 "       COALESCE(SUM(n.valor_total), 0) AS valor_total " +
                 fromJoins +
-                where +
+                wherePeriodo +
                 "GROUP BY COALESCE(t.descricao, t.codigo, 'OUTROS'), COALESCE(n.direcao, t.direcao_padrao, 'RECEBIDA') " +
                 "ORDER BY COALESCE(n.direcao, t.direcao_padrao, 'RECEBIDA') DESC, COALESCE(t.descricao, t.codigo, 'OUTROS')";
 
@@ -99,14 +136,14 @@ public class ResumoRecebimentoDAO {
                 "       COALESCE(SUM(n.qtd_itens), 0) AS qtd_itens, " +
                 "       COALESCE(SUM(n.valor_total), 0) AS valor_total " +
                 fromJoins +
-                where +
-                "AND COALESCE(n.data_lancamento, n.data_recebida, n.data_emissao) = ? " +
+                whereBase +
+                "AND " + exprData + " = ? " +
                 "GROUP BY COALESCE(t.descricao, t.codigo, 'OUTROS'), COALESCE(n.direcao, t.direcao_padrao, 'RECEBIDA') " +
                 "ORDER BY COALESCE(t.descricao, t.codigo, 'OUTROS')";
 
         try (Connection conn = Conexao.conectar()) {
             try (PreparedStatement ps = conn.prepareStatement(sqlTotais)) {
-                bindParams(ps, params);
+                bindParams(ps, paramsPeriodo);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
                         dto.setQtdRecebidas(rs.getInt("qtd_recebidas"));
@@ -123,7 +160,7 @@ public class ResumoRecebimentoDAO {
 
             List<ResumoRecebimentoDTO.LinhaResumo> listaTotal = new ArrayList<>();
             try (PreparedStatement ps = conn.prepareStatement(sqlLinhasTotal)) {
-                bindParams(ps, params);
+                bindParams(ps, paramsPeriodo);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         ResumoRecebimentoDTO.LinhaResumo linha = new ResumoRecebimentoDTO.LinhaResumo();
@@ -143,7 +180,7 @@ public class ResumoRecebimentoDAO {
             BigDecimal valorDia = BigDecimal.ZERO;
 
             try (PreparedStatement ps = conn.prepareStatement(sqlDiaFinal)) {
-                List<Object> paramsDia = new ArrayList<>(params);
+                List<Object> paramsDia = new ArrayList<>(paramsBase);
                 paramsDia.add(Date.valueOf(dataAlvo));
                 bindParams(ps, paramsDia);
                 try (ResultSet rs = ps.executeQuery()) {
