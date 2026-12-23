@@ -1,0 +1,128 @@
+:root {
+    --gar-bg: #f4f6f9;
+    --gar-surface: #ffffff;
+    --gar-dark: #0f172a;
+    --gar-border: #e2e8f0;
+    --gar-text: #1e293b;
+    --gar-muted: #64748b;
+}
+
+.gar-page {
+    background-color: var(--gar-bg);
+    min-height: 100vh;
+}
+
+.gar-header-card {
+    background: linear-gradient(135deg, var(--gar-dark) 0%, #1e293b 100%);
+    color: #fff;
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+}
+
+.gar-filter-card,
+.gar-table-card {
+    background: var(--gar-surface);
+    border: 1px solid var(--gar-border);
+    border-radius: 12px;
+}
+
+.gar-table th {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--gar-muted);
+    white-space: nowrap;
+    background-color: #f8fafc;
+}
+
+.gar-table td {
+    vertical-align: middle;
+    font-size: 0.875rem;
+}
+
+.badge-plan {
+    background-color: #e2e8f0;
+    color: #0f172a;
+    font-weight: 700;
+    border-radius: 6px;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    display: inline-block;
+}
+
+.sla-badge {
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.28rem 0.55rem;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.sla-URGENTE_15 {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.sla-SEM_DATA {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+.sla-CONCLUIDO {
+    background-color: #dcfce7;
+    color: #166534;
+}
+
+.sla-NO_PRAZO {
+    background-color: #dbeafe;
+    color: #1e40af;
+}
+
+.sla-RECUSADO {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.sla-select-urgente { background-color: #dc3545; color: #fff; border-color: #dc3545; font-weight: 600; }
+.sla-select-sem-data { background-color: #ffc107; color: #212529; border-color: #ffc107; font-weight: 600; }
+.sla-select-concluido { background-color: #198754; color: #fff; border-color: #198754; font-weight: 600; }
+.sla-select-no-prazo { background-color: #0d6efd; color: #fff; border-color: #0d6efd; font-weight: 600; }
+.sla-select-recusado { background-color: #dc3545; color: #fff; border-color: #dc3545; font-weight: 600; }
+
+.gar-historico-item {
+    border-left: 3px solid #0f172a;
+    padding: 0.55rem 0.8rem;
+    background: #f8fafc;
+    border-radius: 0 8px 8px 0;
+    margin-bottom: 0.65rem;
+}
+
+.gar-historico-meta {
+    font-size: 0.78rem;
+    color: var(--gar-muted);
+    margin-bottom: 0.2rem;
+}
+
+/* Ordenação e truncamento para tooltips na tabela */
+.gar-sortable {
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+}
+
+.gar-sortable i {
+    font-size: 0.72rem;
+    opacity: 0.55;
+    margin-left: 2px;
+}
+
+.gar-sortable.is-sorted i {
+    opacity: 1;
+}
+
+.gar-cell-truncate {
+    max-width: 180px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

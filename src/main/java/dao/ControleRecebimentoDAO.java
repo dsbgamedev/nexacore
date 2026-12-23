@@ -2,6 +2,7 @@ package dao;
 
 import conexao.Conexao;
 import dto.OpcaoRecebimentoDTO;
+import model.Planejamento;
 import model.RecebimentoMovimentacao;
 import util.RecebimentoUtil;
 
@@ -64,6 +65,7 @@ public class ControleRecebimentoDAO {
         StringBuilder sql = new StringBuilder(
                 "SELECT n.id, n.id_filial, f.origem_codigo, f.sufixo, n.id_fornecedor, n.parceiro_nome, " +
                 "       n.id_tipo_movimentacao, t.codigo AS tipo_codigo, t.descricao AS tipo_descricao, " +
+                "       n.id_planejamento, p.sigla AS planejamento_sigla, p.descricao AS planejamento_descricao, p.ativo AS planejamento_ativo, " +
                 "       n.direcao, n.numero_nota, n.pedido_cross, n.data_emissao, " +
                 "       n.data_recebida, n.data_lancamento, n.qtd_itens, n.valor_total, n.responsavel, " +
                 "       n.usuario_operacao, n.finalizado_em, " +
@@ -73,6 +75,7 @@ public class ControleRecebimentoDAO {
                 "FROM controle_recebimento_nota n " +
                 "JOIN filiais f ON f.id_filial = n.id_filial " +
                 "LEFT JOIN tipo_movimentacao_recebimento t ON t.id = n.id_tipo_movimentacao " +
+                "LEFT JOIN planejamento p ON p.id = n.id_planejamento " +
                 "LEFT JOIN status_recebimento s ON s.id = n.id_status_recebimento " +
                 "WHERE n.id_filial = ? "
         );
@@ -101,8 +104,10 @@ public class ControleRecebimentoDAO {
             sql.append("AND (LOWER(COALESCE(n.numero_nota, '')) LIKE ? " +
                        " OR LOWER(COALESCE(n.pedido_cross, '')) LIKE ? " +
                        " OR LOWER(COALESCE(n.parceiro_nome, '')) LIKE ? " +
+                       " OR LOWER(COALESCE(p.sigla, '')) LIKE ? " +
                        " OR CAST(n.id AS TEXT) LIKE ?) ");
             String like = "%" + buscaLimpa.toLowerCase() + "%";
+            params.add(like);
             params.add(like);
             params.add(like);
             params.add(like);
@@ -121,42 +126,13 @@ public class ControleRecebimentoDAO {
 
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    RecebimentoMovimentacao item = new RecebimentoMovimentacao();
-                    item.setId(rs.getLong("id"));
-                    item.setIdFilial(rs.getInt("id_filial"));
-                    item.setOrigemCodigo((Integer) rs.getObject("origem_codigo"));
-                    item.setSufixo(rs.getString("sufixo"));
-                    item.setIdFornecedor((Long) rs.getObject("id_fornecedor"));
-                    item.setParceiroNome(rs.getString("parceiro_nome"));
-                    item.setIdTipoMovimentacao(rs.getInt("id_tipo_movimentacao"));
-                    item.setTipoCodigo(rs.getString("tipo_codigo"));
-                    item.setTipoDescricao(rs.getString("tipo_descricao"));
-                    item.setTipoMovimentacao(rs.getString("tipo_codigo"));
-                    item.setDirecao(rs.getString("direcao"));
-                    item.setNumeroNota(rs.getString("numero_nota"));
-                    item.setPedidoCross(rs.getString("pedido_cross"));
-                    item.setDataEmissao(RecebimentoUtil.toLocalDate(rs.getDate("data_emissao")));
-                    item.setDataRecebida(RecebimentoUtil.toLocalDate(rs.getDate("data_recebida")));
-                    item.setDataLancamento(RecebimentoUtil.toLocalDate(rs.getDate("data_lancamento")));
-                    item.setQtdItens(rs.getBigDecimal("qtd_itens"));
-                    item.setValorTotal(rs.getBigDecimal("valor_total"));
-                    item.setResponsavel(rs.getString("responsavel"));
-                    item.setUsuarioOperacao(rs.getString("usuario_operacao"));
-                    item.setFinalizadoEm(rs.getTimestamp("finalizado_em") != null ? rs.getTimestamp("finalizado_em").toString() : null);
-                    item.setIdStatusRecebimento(rs.getInt("id_status_recebimento"));
-                    item.setStatusCodigo(rs.getString("status_codigo"));
-                    item.setStatusDescricao(rs.getString("status_descricao"));
-                    item.setStatusEntrada(rs.getString("status_codigo"));
-                    item.setMotivoPendencia(rs.getString("motivo_pendencia"));
-                    item.setObservacao(rs.getString("observacao"));
-                    item.setQtdAnexos(rs.getInt("qtd_anexos"));
-                    lista.add(item);
+                    lista.add(mapearMovimentacao(rs));
                 }
             }
         }
         return lista;
     }
-    
+
     public List<java.util.Map<String, Object>> listarAnexosPorNota(long idNota) throws SQLException {
         String sql = "SELECT id, id_nota, categoria, nome_arquivo, mime_type, tamanho_bytes, enviado_por, criado_em " +
                      "FROM controle_recebimento_anexo " +
@@ -205,11 +181,12 @@ public class ControleRecebimentoDAO {
             }
         }
     }
-    
+
     public RecebimentoMovimentacao buscarPorId(long idNota) throws SQLException {
         String sql =
                 "SELECT n.id, n.id_filial, f.origem_codigo, f.sufixo, n.id_fornecedor, n.parceiro_nome, " +
                 "       n.id_tipo_movimentacao, t.codigo AS tipo_codigo, t.descricao AS tipo_descricao, " +
+                "       n.id_planejamento, p.sigla AS planejamento_sigla, p.descricao AS planejamento_descricao, p.ativo AS planejamento_ativo, " +
                 "       n.direcao, n.numero_nota, n.pedido_cross, n.data_emissao, " +
                 "       n.data_recebida, n.data_lancamento, n.qtd_itens, n.valor_total, n.responsavel, " +
                 "       n.usuario_operacao, n.finalizado_em, " +
@@ -219,6 +196,7 @@ public class ControleRecebimentoDAO {
                 "FROM controle_recebimento_nota n " +
                 "JOIN filiais f ON f.id_filial = n.id_filial " +
                 "LEFT JOIN tipo_movimentacao_recebimento t ON t.id = n.id_tipo_movimentacao " +
+                "LEFT JOIN planejamento p ON p.id = n.id_planejamento " +
                 "LEFT JOIN status_recebimento s ON s.id = n.id_status_recebimento " +
                 "WHERE n.id = ?";
 
@@ -229,38 +207,55 @@ public class ControleRecebimentoDAO {
                 if (!rs.next()) {
                     return null;
                 }
-                RecebimentoMovimentacao item = new RecebimentoMovimentacao();
-                item.setId(rs.getLong("id"));
-                item.setIdFilial(rs.getInt("id_filial"));
-                item.setOrigemCodigo((Integer) rs.getObject("origem_codigo"));
-                item.setSufixo(rs.getString("sufixo"));
-                item.setIdFornecedor((Long) rs.getObject("id_fornecedor"));
-                item.setParceiroNome(rs.getString("parceiro_nome"));
-                item.setIdTipoMovimentacao(rs.getInt("id_tipo_movimentacao"));
-                item.setTipoCodigo(rs.getString("tipo_codigo"));
-                item.setTipoDescricao(rs.getString("tipo_descricao"));
-                item.setTipoMovimentacao(rs.getString("tipo_codigo"));
-                item.setDirecao(rs.getString("direcao"));
-                item.setNumeroNota(rs.getString("numero_nota"));
-                item.setPedidoCross(rs.getString("pedido_cross"));
-                item.setDataEmissao(RecebimentoUtil.toLocalDate(rs.getDate("data_emissao")));
-                item.setDataRecebida(RecebimentoUtil.toLocalDate(rs.getDate("data_recebida")));
-                item.setDataLancamento(RecebimentoUtil.toLocalDate(rs.getDate("data_lancamento")));
-                item.setQtdItens(rs.getBigDecimal("qtd_itens"));
-                item.setValorTotal(rs.getBigDecimal("valor_total"));
-                item.setResponsavel(rs.getString("responsavel"));
-                item.setUsuarioOperacao(rs.getString("usuario_operacao"));
-                item.setFinalizadoEm(rs.getTimestamp("finalizado_em") != null ? rs.getTimestamp("finalizado_em").toString() : null);
-                item.setIdStatusRecebimento(rs.getInt("id_status_recebimento"));
-                item.setStatusCodigo(rs.getString("status_codigo"));
-                item.setStatusDescricao(rs.getString("status_descricao"));
-                item.setStatusEntrada(rs.getString("status_codigo"));
-                item.setMotivoPendencia(rs.getString("motivo_pendencia"));
-                item.setObservacao(rs.getString("observacao"));
-                item.setQtdAnexos(rs.getInt("qtd_anexos"));
-                return item;
+                return mapearMovimentacao(rs);
             }
         }
+    }
+
+    private RecebimentoMovimentacao mapearMovimentacao(ResultSet rs) throws SQLException {
+        RecebimentoMovimentacao item = new RecebimentoMovimentacao();
+        item.setId(rs.getLong("id"));
+        item.setIdFilial(rs.getInt("id_filial"));
+        item.setOrigemCodigo((Integer) rs.getObject("origem_codigo"));
+        item.setSufixo(rs.getString("sufixo"));
+        item.setIdFornecedor((Long) rs.getObject("id_fornecedor"));
+        item.setParceiroNome(rs.getString("parceiro_nome"));
+        item.setIdTipoMovimentacao(rs.getInt("id_tipo_movimentacao"));
+        item.setTipoCodigo(rs.getString("tipo_codigo"));
+        item.setTipoDescricao(rs.getString("tipo_descricao"));
+        item.setTipoMovimentacao(rs.getString("tipo_codigo"));
+
+        Integer idPlanejamento = (Integer) rs.getObject("id_planejamento");
+        item.setIdPlanejamento(idPlanejamento);
+        if (idPlanejamento != null) {
+            Planejamento p = new Planejamento(
+                    idPlanejamento,
+                    rs.getString("planejamento_sigla"),
+                    rs.getString("planejamento_descricao"),
+                    rs.getBoolean("planejamento_ativo")
+            );
+            item.setPlanejamento(p);
+        }
+
+        item.setDirecao(rs.getString("direcao"));
+        item.setNumeroNota(rs.getString("numero_nota"));
+        item.setPedidoCross(rs.getString("pedido_cross"));
+        item.setDataEmissao(RecebimentoUtil.toLocalDate(rs.getDate("data_emissao")));
+        item.setDataRecebida(RecebimentoUtil.toLocalDate(rs.getDate("data_recebida")));
+        item.setDataLancamento(RecebimentoUtil.toLocalDate(rs.getDate("data_lancamento")));
+        item.setQtdItens(rs.getBigDecimal("qtd_itens"));
+        item.setValorTotal(rs.getBigDecimal("valor_total"));
+        item.setResponsavel(rs.getString("responsavel"));
+        item.setUsuarioOperacao(rs.getString("usuario_operacao"));
+        item.setFinalizadoEm(rs.getTimestamp("finalizado_em") != null ? rs.getTimestamp("finalizado_em").toString() : null);
+        item.setIdStatusRecebimento(rs.getInt("id_status_recebimento"));
+        item.setStatusCodigo(rs.getString("status_codigo"));
+        item.setStatusDescricao(rs.getString("status_descricao"));
+        item.setStatusEntrada(rs.getString("status_codigo"));
+        item.setMotivoPendencia(rs.getString("motivo_pendencia"));
+        item.setObservacao(rs.getString("observacao"));
+        item.setQtdAnexos(rs.getInt("qtd_anexos"));
+        return item;
     }
 
     public boolean existeNumeracaoDuplicada(int idFilial, String numeroNota, String pedidoCross, long ignorarId) throws SQLException {
@@ -312,11 +307,11 @@ public class ControleRecebimentoDAO {
     public long inserir(RecebimentoMovimentacao item) throws SQLException {
         String sql =
                 "INSERT INTO controle_recebimento_nota " +
-                "(id_filial, id_fornecedor, parceiro_nome, id_tipo_movimentacao, direcao, numero_nota, " +
+                "(id_filial, id_fornecedor, parceiro_nome, id_tipo_movimentacao, id_planejamento, direcao, numero_nota, " +
                 " pedido_cross, data_emissao, data_recebida, data_lancamento, qtd_itens, valor_total, " +
                 " origem_codigo, responsavel, usuario_operacao, id_status_recebimento, motivo_pendencia, observacao, " +
                 " finalizado_em) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, " +
                 "        CASE WHEN ? = 'FINALIZADO' THEN NOW() ELSE NULL END) RETURNING id";
 
         try (Connection conn = Conexao.conectar();
@@ -328,21 +323,22 @@ public class ControleRecebimentoDAO {
             ps.setObject(2, item.getIdFornecedor(), Types.BIGINT);
             ps.setObject(3, item.getParceiroNome(), Types.VARCHAR);
             ps.setInt(4, item.getIdTipoMovimentacao());
-            ps.setString(5, item.getDirecao());
-            ps.setObject(6, item.getNumeroNota(), Types.VARCHAR);
-            ps.setObject(7, item.getPedidoCross(), Types.VARCHAR);
-            ps.setObject(8, RecebimentoUtil.toSqlDate(item.getDataEmissao()), Types.DATE);
-            ps.setObject(9, RecebimentoUtil.toSqlDate(item.getDataRecebida()), Types.DATE);
-            ps.setObject(10, RecebimentoUtil.toSqlDate(item.getDataLancamento()), Types.DATE);
-            ps.setBigDecimal(11, item.getQtdItens());
-            ps.setBigDecimal(12, item.getValorTotal());
-            ps.setObject(13, item.getOrigemCodigo(), Types.INTEGER);
-            ps.setObject(14, RecebimentoUtil.trimToNull(item.getResponsavel()), Types.VARCHAR);
-            ps.setObject(15, RecebimentoUtil.trimToNull(item.getUsuarioOperacao()), Types.VARCHAR);
-            ps.setInt(16, item.getIdStatusRecebimento());
-            ps.setObject(17, RecebimentoUtil.trimToNull(item.getMotivoPendencia()), Types.VARCHAR);
-            ps.setObject(18, RecebimentoUtil.trimToNull(item.getObservacao()), Types.VARCHAR);
-            ps.setString(19, codigoStatus);
+            ps.setObject(5, item.getIdPlanejamento(), Types.INTEGER);
+            ps.setString(6, item.getDirecao());
+            ps.setObject(7, item.getNumeroNota(), Types.VARCHAR);
+            ps.setObject(8, item.getPedidoCross(), Types.VARCHAR);
+            ps.setObject(9, RecebimentoUtil.toSqlDate(item.getDataEmissao()), Types.DATE);
+            ps.setObject(10, RecebimentoUtil.toSqlDate(item.getDataRecebida()), Types.DATE);
+            ps.setObject(11, RecebimentoUtil.toSqlDate(item.getDataLancamento()), Types.DATE);
+            ps.setBigDecimal(12, item.getQtdItens());
+            ps.setBigDecimal(13, item.getValorTotal());
+            ps.setObject(14, item.getOrigemCodigo(), Types.INTEGER);
+            ps.setObject(15, RecebimentoUtil.trimToNull(item.getResponsavel()), Types.VARCHAR);
+            ps.setObject(16, RecebimentoUtil.trimToNull(item.getUsuarioOperacao()), Types.VARCHAR);
+            ps.setInt(17, item.getIdStatusRecebimento());
+            ps.setObject(18, RecebimentoUtil.trimToNull(item.getMotivoPendencia()), Types.VARCHAR);
+            ps.setObject(19, RecebimentoUtil.trimToNull(item.getObservacao()), Types.VARCHAR);
+            ps.setString(20, codigoStatus);
 
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? rs.getLong(1) : 0L;
@@ -353,7 +349,7 @@ public class ControleRecebimentoDAO {
     public boolean atualizar(RecebimentoMovimentacao item) throws SQLException {
         String sql =
                 "UPDATE controle_recebimento_nota " +
-                "SET id_fornecedor = ?, parceiro_nome = ?, id_tipo_movimentacao = ?, direcao = ?, " +
+                "SET id_fornecedor = ?, parceiro_nome = ?, id_tipo_movimentacao = ?, id_planejamento = ?, direcao = ?, " +
                 "    numero_nota = ?, pedido_cross = ?, data_emissao = ?, data_recebida = ?, " +
                 "    data_lancamento = ?, qtd_itens = ?, valor_total = ?, responsavel = ?, " +
                 "    usuario_operacao = ?, id_status_recebimento = ?, motivo_pendencia = ?, " +
@@ -373,23 +369,24 @@ public class ControleRecebimentoDAO {
             ps.setObject(1, item.getIdFornecedor(), Types.BIGINT);
             ps.setObject(2, item.getParceiroNome(), Types.VARCHAR);
             ps.setInt(3, item.getIdTipoMovimentacao());
-            ps.setString(4, item.getDirecao());
-            ps.setObject(5, item.getNumeroNota(), Types.VARCHAR);
-            ps.setObject(6, item.getPedidoCross(), Types.VARCHAR);
-            ps.setObject(7, RecebimentoUtil.toSqlDate(item.getDataEmissao()), Types.DATE);
-            ps.setObject(8, RecebimentoUtil.toSqlDate(item.getDataRecebida()), Types.DATE);
-            ps.setObject(9, RecebimentoUtil.toSqlDate(item.getDataLancamento()), Types.DATE);
-            ps.setBigDecimal(10, item.getQtdItens());
-            ps.setBigDecimal(11, item.getValorTotal());
-            ps.setObject(12, RecebimentoUtil.trimToNull(item.getResponsavel()), Types.VARCHAR);
-            ps.setObject(13, RecebimentoUtil.trimToNull(item.getUsuarioOperacao()), Types.VARCHAR);
-            ps.setInt(14, item.getIdStatusRecebimento());
-            ps.setObject(15, RecebimentoUtil.trimToNull(item.getMotivoPendencia()), Types.VARCHAR);
-            ps.setObject(16, RecebimentoUtil.trimToNull(item.getObservacao()), Types.VARCHAR);
-            ps.setString(17, codigoStatus);
+            ps.setObject(4, item.getIdPlanejamento(), Types.INTEGER);
+            ps.setString(5, item.getDirecao());
+            ps.setObject(6, item.getNumeroNota(), Types.VARCHAR);
+            ps.setObject(7, item.getPedidoCross(), Types.VARCHAR);
+            ps.setObject(8, RecebimentoUtil.toSqlDate(item.getDataEmissao()), Types.DATE);
+            ps.setObject(9, RecebimentoUtil.toSqlDate(item.getDataRecebida()), Types.DATE);
+            ps.setObject(10, RecebimentoUtil.toSqlDate(item.getDataLancamento()), Types.DATE);
+            ps.setBigDecimal(11, item.getQtdItens());
+            ps.setBigDecimal(12, item.getValorTotal());
+            ps.setObject(13, RecebimentoUtil.trimToNull(item.getResponsavel()), Types.VARCHAR);
+            ps.setObject(14, RecebimentoUtil.trimToNull(item.getUsuarioOperacao()), Types.VARCHAR);
+            ps.setInt(15, item.getIdStatusRecebimento());
+            ps.setObject(16, RecebimentoUtil.trimToNull(item.getMotivoPendencia()), Types.VARCHAR);
+            ps.setObject(17, RecebimentoUtil.trimToNull(item.getObservacao()), Types.VARCHAR);
             ps.setString(18, codigoStatus);
-            ps.setLong(19, item.getId());
-            ps.setInt(20, item.getIdFilial());
+            ps.setString(19, codigoStatus);
+            ps.setLong(20, item.getId());
+            ps.setInt(21, item.getIdFilial());
 
             return ps.executeUpdate() > 0;
         }

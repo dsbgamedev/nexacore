@@ -10,6 +10,10 @@ public class OpcaoRecebimentoDTO {
     private String direcaoPadrao; // usado nos tipos
 
     public OpcaoRecebimentoDTO() {}
+    
+    public OpcaoRecebimentoDTO(int id, String codigo, String descricao) {
+        this(id, codigo, descricao, null);
+    }
 
     public OpcaoRecebimentoDTO(int id, String codigo, String descricao, String direcaoPadrao) {
         this.id = id;

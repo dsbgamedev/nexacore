@@ -17,6 +17,10 @@ public class RecebimentoMovimentacao {
     private String tipoDescricao;
     private String tipoMovimentacao;
 
+ // <-- AQUI: substitui idPlanejamento, planejamentoSigla e planejamentoDescricao
+    private Integer idPlanejamento;
+    private Planejamento planejamento;
+    
     private String direcao;
 
     private String numeroNota;
@@ -69,6 +73,13 @@ public class RecebimentoMovimentacao {
 
     public String getTipoMovimentacao() { return tipoMovimentacao; }
     public void setTipoMovimentacao(String tipoMovimentacao) { this.tipoMovimentacao = tipoMovimentacao; }
+    
+    // <-- AQUI: getters/setters de idPlanejamento e planejamento
+    public Integer getIdPlanejamento() { return idPlanejamento; }
+    public void setIdPlanejamento(Integer idPlanejamento) { this.idPlanejamento = idPlanejamento; }
+
+    public Planejamento getPlanejamento() { return planejamento; }
+    public void setPlanejamento(Planejamento planejamento) { this.planejamento = planejamento; }
 
     public String getDirecao() { return direcao; }
     public void setDirecao(String direcao) { this.direcao = direcao; }

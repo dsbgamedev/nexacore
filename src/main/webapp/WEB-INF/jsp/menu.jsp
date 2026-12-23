@@ -482,13 +482,16 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
-	    window.NEXACORE_ALERTAS_TAREFAS = {
+    window.NEXACORE_ALERTAS_TAREFAS = {
 	        ctx: "<%=ctx%>",
 	        chamadosVencidos: ${empty totalChamadosVencidos ? 0 : totalChamadosVencidos},
 	        aguardandoRecebimento: ${empty totalAguardandoRecebimento ? 0 : totalAguardandoRecebimento},
 	        pendentesChamado: ${empty totalPendentesChamado ? 0 : totalPendentesChamado},
-	        emTransito: ${empty totalEmTransito ? 0 : totalEmTransito}
-	        recebimentosPendentes: ${empty totalRecebimentosPendentes ? 0 : totalRecebimentosPendentes}
+	        emTransito: ${empty totalEmTransito ? 0 : totalEmTransito},
+	        recebimentosPendentes: ${empty totalRecebimentosPendentes ? 0 : totalRecebimentosPendentes},
+	        garantiasUrgentes15: ${empty totalGarantiasUrgentes15 ? 0 : totalGarantiasUrgentes15},
+	        garantiasSemData: ${empty totalGarantiasSemData ? 0 : totalGarantiasSemData},
+	        garantiasTotalAlertas: ${empty totalGarantiasTotalAlertas ? 0 : totalGarantiasTotalAlertas}
 	    };
 	</script>
     <script src="<%=ctx%>/assets/js/menu.js"></script>

@@ -62,8 +62,10 @@ public class AuthFilter implements Filter {
             "/WEB-INF/jsp/consulta-frete.jsp",
             "/WEB-INF/jsp/lancar-frete.jsp",
             "/WEB-INF/jsp/controle-recebimento.jsp",
+            "/WEB-INF/jsp/relatorio-recebimento.jsp",
             "/WEB-INF/jsp/resumo-recebimento.jsp",
-            "/WEB-INF/jsp/controle-garantias.jsp"
+            "/WEB-INF/jsp/controle-garantias.jsp",
+            "/WEB-INF/jsp/dashboard-garantias.jsp"
             
             
     	     // Protegendo o acesso direto		
@@ -211,9 +213,10 @@ public class AuthFilter implements Filter {
         PROTECTED_RESOURCES_MODULES.put("/api/fretes", "frete");
         PROTECTED_RESOURCES_MODULES.put("/api/fretes/", "frete");
         
-     // 17. controle_recebimento (id 33)
+        // 17. controle_recebimento (id 33)
         PROTECTED_RESOURCES_MODULES.put("/WEB-INF/jsp/controle-recebimento.jsp", "controle_recebimento");
         PROTECTED_RESOURCES_MODULES.put("/ControleRecebimentoServlet", "controle_recebimento");
+        PROTECTED_RESOURCES_MODULES.put("/RelatorioRecebimentoServlet", "controle_recebimento");
         PROTECTED_RESOURCES_MODULES.put("/api/controle-recebimento", "controle_recebimento");
         PROTECTED_RESOURCES_MODULES.put("/api/controle-recebimento/", "controle_recebimento");
 
@@ -224,10 +227,14 @@ public class AuthFilter implements Filter {
         PROTECTED_RESOURCES_MODULES.put("/api/resumo-recebimento/", "resumo_recebimento");
 
         // 19. controle_garantias (id 32)
-        PROTECTED_RESOURCES_MODULES.put("/WEB-INF/jsp/controle-garantias.jsp", "controle_garantias");
-        PROTECTED_RESOURCES_MODULES.put("/ControleGarantiasServlet", "controle_garantias");
-        PROTECTED_RESOURCES_MODULES.put("/api/controle-garantias", "controle_garantias");
-        PROTECTED_RESOURCES_MODULES.put("/api/controle-garantias/", "controle_garantias");
+        PROTECTED_RESOURCES_MODULES.put("/WEB-INF/jsp/garantia.jsp", "controle_garantias");
+        PROTECTED_RESOURCES_MODULES.put("/WEB-INF/jsp/dashboard-garantias.jsp", "controle_garantias");
+        PROTECTED_RESOURCES_MODULES.put("/GarantiaServlet", "controle_garantias");
+        PROTECTED_RESOURCES_MODULES.put("/DashboardGarantiaServlet", "controle_garantias");
+        PROTECTED_RESOURCES_MODULES.put("/api/garantias", "controle_garantias");
+        PROTECTED_RESOURCES_MODULES.put("/api/garantias/", "controle_garantias");
+      
+        
     }
 
     @Override

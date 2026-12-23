@@ -22,6 +22,7 @@ let direcaoOrdenacao = "desc"; // "asc" ou "desc"
 let cacheRegistros = [];
 let cacheTipos = [];
 let cacheStatus = [];
+let cachePlanejamentos = [];
 const ITENS_POR_PAGINA = 15;
 let paginaAtual = 1;
 
@@ -78,17 +79,26 @@ function itemCorrespondeBusca(item, termoBusca) {
     const termo = normalizarBuscaTexto(termoBusca);
     if (!termo) return true;
 
+    const siglaPlanejamento = item.planejamento?.sigla || item.planejamentoSigla || "";
+    const descPlanejamento = item.planejamento?.descricao || item.planejamentoDescricao || "";
     const dataIso = item.dataLancamento || item.dataRecebida || item.dataEmissao || "";
+
     const camposVisiveis = [
         item.id ? `#${item.id}` : "",
         item.id,
         item.tipoDescricao,
         item.tipoCodigo,
         item.tipoMovimentacao,
+        siglaPlanejamento,
+        descPlanejamento,
         item.direcao,
         item.parceiroNome,
         item.numeroNota,
         item.pedidoCross,
+        item.dataEmissao,
+        formatarDataBr(item.dataEmissao),
+        item.dataRecebida,
+        formatarDataBr(item.dataRecebida),
         dataIso,
         formatarDataBr(dataIso),
         item.qtdItens,
@@ -179,7 +189,7 @@ function encontrarSelectFilial() {
 
     const candidatos = Array.from(document.querySelectorAll("select"));
     for (const sel of candidatos) {
-        if (["filtroTipo", "filtroStatus", "movTipo", "movDirecao", "movStatus", "fotoCategoria"].includes(sel.id)) {
+        if (["filtroTipo", "filtroStatus", "movTipo", "movPlanejamento", "movDirecao", "movStatus", "fotoCategoria"].includes(sel.id)) {
             continue;
         }
         const idOuNome = `${sel.id || ""} ${sel.name || ""} ${sel.dataset.filial || ""}`.toLowerCase();
@@ -197,12 +207,24 @@ function obterValorOrdenacao(item, coluna) {
             return Number(item.id || 0);
         case "tipo":
             return `${item.tipoDescricao || item.tipoCodigo || item.tipoMovimentacao || ""} ${item.direcao || ""}`.trim().toLowerCase();
+        case "planejamento":
+            return String(item.planejamento?.sigla || item.planejamentoSigla || "").toLowerCase();
         case "parceiro":
             return String(item.parceiroNome || "").toLowerCase();
         case "nota":
             return String(item.numeroNota || "").toLowerCase();
         case "pedido":
             return String(item.pedidoCross || "").toLowerCase();
+        case "emissao": {
+            const iso = String(item.dataEmissao || "").slice(0, 10);
+            const ts = iso ? Date.parse(iso) : 0;
+            return Number.isNaN(ts) ? 0 : ts;
+        }
+        case "recebida": {
+            const iso = String(item.dataRecebida || "").slice(0, 10);
+            const ts = iso ? Date.parse(iso) : 0;
+            return Number.isNaN(ts) ? 0 : ts;
+        }
         case "data": {
             const iso = String(item.dataLancamento || item.dataRecebida || item.dataEmissao || "").slice(0, 10);
             const ts = iso ? Date.parse(iso) : 0;
@@ -244,16 +266,19 @@ function atualizarCabecalhosOrdenacao() {
 
     const ths = Array.from(thead.querySelectorAll("th"));
     const mapaColunas = [
-        "id",       // 0: ID
-        "tipo",     // 1: TIPO
-        "parceiro", // 2: PARCEIRO
-        "nota",     // 3: Nº NOTA
-        "pedido",   // 4: PEDIDO CROSS
-        "data",     // 5: LANÇAMENTO
-        "qtd",      // 6: QTD
-        "valor",    // 7: VALOR (R$)
-        "usuario",  // 8: USUÁRIO / RESP.
-        "status"    // 9: STATUS
+        "id",           // 0: ID
+        "tipo",         // 1: Tipo
+        "planejamento", // 2: Planej.
+        "parceiro",     // 3: Parceiro
+        "nota",         // 4: Nº Nota
+        "pedido",       // 5: Pedido Cross
+        "emissao",      // 6: Emissão
+        "recebida",     // 7: Recebida
+        "data",         // 8: Lançamento
+        "qtd",          // 9: Qtd
+        "valor",        // 10: Valor (R$)
+        "usuario",      // 11: Usuário / Resp.
+        "status"        // 12: Status
     ];
 
     ths.forEach((th, idx) => {
@@ -346,12 +371,14 @@ async function alertaErroPadrao(titulo, mensagem) {
     window.alert(`${titulo}\n\n${mensagem}`);
 }
 
-function popularCombos(tipos, statusList) {
+function popularCombos(tipos, statusList, planejamentosList = []) {
     cacheTipos = Array.isArray(tipos) ? tipos : [];
     cacheStatus = Array.isArray(statusList) ? statusList : [];
+    cachePlanejamentos = Array.isArray(planejamentosList) ? planejamentosList : [];
 
     const filtroTipo = document.getElementById("filtroTipo");
     const movTipo = document.getElementById("movTipo");
+    const movPlanejamento = document.getElementById("movPlanejamento");
     const filtroStatus = document.getElementById("filtroStatus");
     const movStatus = document.getElementById("movStatus");
 
@@ -367,6 +394,19 @@ function popularCombos(tipos, statusList) {
                 `<option value="${escapeHtml(t.codigo)}" data-direcao="${escapeHtml(t.direcaoPadrao || "")}">${escapeHtml(t.descricao || t.codigo)}</option>`
               ).join("")
             : `<option value="">Nenhum tipo cadastrado</option>`;
+    }
+
+    if (movPlanejamento) {
+        const valorAtual = movPlanejamento.value;
+        let opcoesPlan = `<option value="">Selecione...</option>`;
+		opcoesPlan += cachePlanejamentos.map((p) => {
+	        const siglaRaw = p.sigla || "";
+	        const descRaw = p.descricao || "";
+	        const textoOpcao = siglaRaw && descRaw ? `${siglaRaw} — ${descRaw}` : (descRaw || siglaRaw);
+	        return `<option value="${escapeHtml(p.id)}" title="${escapeHtml(textoOpcao)}">${escapeHtml(textoOpcao)}</option>`;
+	    }).join("");
+        movPlanejamento.innerHTML = opcoesPlan;
+        if (valorAtual) movPlanejamento.value = valorAtual;
     }
 
     if (filtroStatus) {
@@ -404,10 +444,10 @@ async function carregarOpcoes() {
         const resp = await fetch(`${API_CONTROLE}?acao=opcoes`, { headers: AJAX_HEADERS });
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.erro || `HTTP ${resp.status}`);
-        popularCombos(data.tipos, data.status);
+        popularCombos(data.tipos, data.status, data.planejamentos);
     } catch (e) {
-        console.error("Erro ao carregar tipos e status do banco:", e);
-        popularCombos([], []);
+        console.error("Erro ao carregar tipos, status e planejamentos do banco:", e);
+        popularCombos([], [], []);
     }
 }
 
@@ -517,7 +557,8 @@ function renderizarTabela(registros) {
     const lista = ordenarRegistros(registros);
     atualizarKpis(lista);
 
-    const totalPaginas = Math.max(1, Math.ceil(lista.length / ITENS_POR_PAGINA));
+//parte 1
+const totalPaginas = Math.max(1, Math.ceil(lista.length / ITENS_POR_PAGINA));
     if (paginaAtual > totalPaginas) paginaAtual = totalPaginas;
     if (paginaAtual < 1) paginaAtual = 1;
 
@@ -526,7 +567,7 @@ function renderizarTabela(registros) {
     if (lista.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="12" class="text-center py-4 text-muted">Nenhum registro encontrado.</td>
+                <td colspan="15" class="text-center py-4 text-muted">Nenhum registro encontrado.</td>
             </tr>
         `;
         return;
@@ -540,6 +581,9 @@ function renderizarTabela(registros) {
         const tipoTexto = item.tipoDescricao || item.tipoCodigo || item.tipoMovimentacao || "-";
         const direcaoTexto = item.direcao || "";
         const tipoHover = direcaoTexto ? `${tipoTexto} (${direcaoTexto})` : tipoTexto;
+
+        const planSigla = item.planejamento?.sigla || item.planejamentoSigla || "-";
+        const planDesc = item.planejamento?.descricao || item.planejamentoDescricao || planSigla;
 
         const statusCod = String(item.statusCodigo || item.statusEntrada || "PENDENTE").toUpperCase();
         const statusDesc = item.statusDescricao || statusCod;
@@ -557,8 +601,11 @@ function renderizarTabela(registros) {
             usuarioCol = `<span class="small">${escapeHtml(usuarioOp || respTexto)}</span>`;
         }
 
+        const dataEmissaoBr = formatarDataBr(item.dataEmissao);
+        const dataRecebidaBr = formatarDataBr(item.dataRecebida);
         const dataIso = item.dataLancamento || item.dataRecebida || item.dataEmissao || "";
         const dataBr = formatarDataBr(dataIso);
+
         const qtdFotos = Number(item.qtdAnexos ?? item.totalAnexos ?? 0);
         const estaFinalizado = statusCod === "FINALIZADO" || statusCod === "OK";
         const estaCancelado = statusCod === "CANCELADO";
@@ -573,9 +620,14 @@ function renderizarTabela(registros) {
                     <div class="fw-semibold small">${escapeHtml(tipoTexto)}</div>
                     <div class="text-muted" style="font-size: 0.7rem;">${escapeHtml(direcaoTexto)}</div>
                 </td>
+                <td class="text-nowrap" title="${escapeHtml(planDesc)}">
+                    <span class="badge text-bg-light border text-dark">${escapeHtml(planSigla)}</span>
+                </td>
                 <td title="${escapeHtml(item.parceiroNome || "-")}">${escapeHtml(item.parceiroNome || "-")}</td>
                 <td class="text-nowrap" title="${escapeHtml(item.numeroNota || "-")}">${escapeHtml(item.numeroNota || "-")}</td>
                 <td class="text-nowrap" title="${escapeHtml(item.pedidoCross || "-")}">${escapeHtml(item.pedidoCross || "-")}</td>
+                <td class="text-nowrap" title="${escapeHtml(dataEmissaoBr)}">${escapeHtml(dataEmissaoBr)}</td>
+                <td class="text-nowrap" title="${escapeHtml(dataRecebidaBr)}">${escapeHtml(dataRecebidaBr)}</td>
                 <td class="text-nowrap" title="${escapeHtml(dataBr)}">${escapeHtml(dataBr)}</td>
                 <td class="text-end text-nowrap" title="${escapeHtml(formatarQtd(item.qtdItens))}">${escapeHtml(formatarQtd(item.qtdItens))}</td>
                 <td class="text-end fw-semibold text-nowrap" title="${escapeHtml(formatarMoeda(item.valorTotal))}">${formatarMoeda(item.valorTotal)}</td>
@@ -783,7 +835,7 @@ async function carregarRegistros() {
         console.error("Erro ao carregar movimentações:", err);
         tbody.innerHTML = `
             <tr>
-                <td colspan="12" class="text-center py-4 text-danger">Erro ao carregar registros.</td>
+                <td colspan="15" class="text-center py-4 text-danger">Erro ao carregar registros.</td>
             </tr>
         `;
     }
@@ -809,11 +861,14 @@ function limparCamposModalMovimentacao() {
         const item = cacheRegistros.find((r) => Number(r.id) === idEdicao);
         if (item) {
             document.getElementById("movTipo").value = item.tipoCodigo || item.tipoMovimentacao || "";
+            document.getElementById("movPlanejamento").value = item.idPlanejamento ?? item.planejamento?.id ?? "";
             document.getElementById("movDirecao").value = item.direcao || "RECEBIDA";
             document.getElementById("movStatus").value = item.statusCodigo || item.statusEntrada || "PENDENTE";
             document.getElementById("movParceiro").value = item.parceiroNome || "";
             document.getElementById("movNumeroNota").value = apenasDigitos(item.numeroNota || "");
             document.getElementById("movPedidoCross").value = item.pedidoCross || "";
+            document.getElementById("movDataEmissao").value = item.dataEmissao || "";
+            document.getElementById("movDataRecebida").value = item.dataRecebida || "";
             document.getElementById("movDataLancamento").value = item.dataLancamento || obterDataHojeIso();
             document.getElementById("movQtdItens").value = apenasDigitos(item.qtdItens ?? 1) || "1";
             document.getElementById("movValorTotal").value = formatarNumeroParaInputMoeda(item.valorTotal);
@@ -825,6 +880,9 @@ function limparCamposModalMovimentacao() {
     }
 
     document.getElementById("formMovimentacao")?.reset();
+    document.getElementById("movPlanejamento").value = "";
+    document.getElementById("movDataEmissao").value = "";
+    document.getElementById("movDataRecebida").value = "";
     document.getElementById("movDataLancamento").value = obterDataHojeIso();
     document.getElementById("movQtdItens").value = "1";
     document.getElementById("movValorTotal").value = "0,00";
@@ -850,6 +908,9 @@ function abrirModalNovo() {
     document.getElementById("movIdNota").value = "";
     document.getElementById("movAcao").value = "criar";
     document.getElementById("tituloModalMovimentacao").textContent = "Nova Movimentação";
+    document.getElementById("movPlanejamento").value = "";
+    document.getElementById("movDataEmissao").value = "";
+    document.getElementById("movDataRecebida").value = "";
     document.getElementById("movDataLancamento").value = obterDataHojeIso();
     document.getElementById("movQtdItens").value = "1";
     document.getElementById("movValorTotal").value = "0,00";
@@ -892,11 +953,14 @@ async function abrirModalEdicao(idNota) {
     document.getElementById("tituloModalMovimentacao").textContent = `Editar Movimentação #${item.id}`;
 
     document.getElementById("movTipo").value = item.tipoCodigo || item.tipoMovimentacao || "";
+    document.getElementById("movPlanejamento").value = item.idPlanejamento ?? item.planejamento?.id ?? "";
     document.getElementById("movDirecao").value = item.direcao || "RECEBIDA";
     document.getElementById("movStatus").value = item.statusCodigo || item.statusEntrada || "PENDENTE";
     document.getElementById("movParceiro").value = item.parceiroNome || "";
     document.getElementById("movNumeroNota").value = apenasDigitos(item.numeroNota || "");
     document.getElementById("movPedidoCross").value = item.pedidoCross || "";
+    document.getElementById("movDataEmissao").value = item.dataEmissao || "";
+    document.getElementById("movDataRecebida").value = item.dataRecebida || "";
     document.getElementById("movDataLancamento").value = item.dataLancamento || obterDataHojeIso();
     document.getElementById("movQtdItens").value = apenasDigitos(item.qtdItens ?? 1) || "1";
     document.getElementById("movValorTotal").value = formatarNumeroParaInputMoeda(item.valorTotal);
@@ -913,11 +977,14 @@ async function salvarMovimentacao(event) {
     const form = event.currentTarget;
 
     const tipoMovimentacao = (document.getElementById("movTipo")?.value || "").trim();
+    const idPlanejamento = (document.getElementById("movPlanejamento")?.value || "").trim();
     const direcao = (document.getElementById("movDirecao")?.value || "").trim();
     const statusEntrada = (document.getElementById("movStatus")?.value || "").trim();
     const parceiroNome = (document.getElementById("movParceiro")?.value || "").trim();
     const numeroNota = (document.getElementById("movNumeroNota")?.value || "").trim();
     const pedidoCross = (document.getElementById("movPedidoCross")?.value || "").trim();
+    const dataEmissao = (document.getElementById("movDataEmissao")?.value || "").trim();
+    const dataRecebida = (document.getElementById("movDataRecebida")?.value || "").trim();
     const dataLancamento = (document.getElementById("movDataLancamento")?.value || "").trim();
     const qtdRaw = (document.getElementById("movQtdItens")?.value || "").trim();
     const valorRaw = (document.getElementById("movValorTotal")?.value || "")
@@ -929,11 +996,14 @@ async function salvarMovimentacao(event) {
 
     if (
         !tipoMovimentacao ||
+        !idPlanejamento ||
         !direcao ||
         !statusEntrada ||
         !parceiroNome ||
         !numeroNota ||
         !pedidoCross ||
+        !dataEmissao ||
+        !dataRecebida ||
         !dataLancamento ||
         !qtdRaw ||
         !valorRaw ||
@@ -942,8 +1012,35 @@ async function salvarMovimentacao(event) {
     ) {
         await alertaErroPadrao(
             "Campos Obrigatórios",
-            "Preencha todos os campos obrigatórios antes de salvar (apenas Observação é opcional)."
+            "Preencha todos os campos obrigatórios antes de salvar (incluindo Planejamento, Data Emissão e Data Recebida). Apenas Observação é opcional."
         );
+        return;
+    }
+
+    if (dataRecebida < dataEmissao) {
+        await alertaErroPadrao(
+            "Datas Inconsistentes",
+            "A Data Recebida não pode ser menor que a Data de Emissão."
+        );
+        document.getElementById("movDataRecebida")?.focus();
+        return;
+    }
+
+    if (dataEmissao > dataLancamento) {
+        await alertaErroPadrao(
+            "Datas Inconsistentes",
+            "A Data de Emissão não pode ser maior que a Data de Lançamento."
+        );
+        document.getElementById("movDataEmissao")?.focus();
+        return;
+    }
+
+    if (dataRecebida > dataLancamento) {
+        await alertaErroPadrao(
+            "Datas Inconsistentes",
+            "A Data Recebida não pode ser maior que a Data de Lançamento."
+        );
+        document.getElementById("movDataRecebida")?.focus();
         return;
     }
 

@@ -31,14 +31,52 @@ const REGRAS_TAREFAS = [
         icone: 'bi-truck text-primary',
         rota: '/ConsultaEnvioServlet'
     },
-	{
-	        chave: 'recebimentosPendentes',
-	        titulo: (qtd) => `${qtd} recebimento(s) pendente(s)`,
-	        descricao: 'Conferir ou finalizar lançamentos pendentes',
-	        icone: 'bi-clipboard-check text-warning',
-	        rota: '/ControleRecebimentoServlet'
-	    }
+    {
+        chave: 'recebimentosPendentes',
+        titulo: (qtd) => `${qtd} recebimento(s) pendente(s)`,
+        descricao: 'Conferir ou finalizar lançamentos pendentes',
+        icone: 'bi-clipboard-check text-warning',
+        rota: '/ControleRecebimentoServlet'
+    },
+    {
+        chave: 'garantiasUrgentes15',
+        titulo: (qtd) => `${qtd} garantia(s) urgente(s) +15 dias`,
+        descricao: 'Cobrança imediata na filial ativa',
+        icone: 'bi-shield-exclamation text-danger',
+        rota: '/GarantiaServlet?sla=URGENTE_15'
+    },
+    {
+        chave: 'garantiasSemData',
+        titulo: (qtd) => `${qtd} garantia(s) sem data`,
+        descricao: 'Atualizar previsão ou retorno do fornecedor',
+        icone: 'bi-calendar-minus text-warning',
+        rota: '/GarantiaServlet?sla=SEM_DATA'
+    }
 ];
+
+function obterIdFilialAlerta() {
+    const cfg = window.NEXACORE_ALERTAS_TAREFAS || {};
+    const selectUnidade = document.getElementById('selectUnidadeAtiva');
+    let idFilial = (selectUnidade && selectUnidade.value)
+        ? String(selectUnidade.value).trim()
+        : String(cfg.idFilial || document.body.dataset.idFilial || '').trim();
+
+    if (typeof normalizarIdFilial === 'function' && idFilial) {
+        idFilial = normalizarIdFilial(idFilial);
+    }
+    return idFilial;
+}
+
+function chaveStorageAlertaLido(idFilial) {
+    return `nexacore_alertas_lidos_sig_${idFilial || 'default'}`;
+}
+
+function obterAssinaturaAlertas(idFilial, tarefasComQtd) {
+    const partes = tarefasComQtd
+        .map(t => `${t.chave}:${t.qtd}`)
+        .sort();
+    return `${idFilial || 'default'}|${partes.join(';')}`;
+}
 
 function toggleSidebarMenu(element) {
     const group = element.closest('.sidebar-dropdown-group');
@@ -80,6 +118,35 @@ function abrirModalDetalhesChamado(idChamado) {
                 alert('Não foi possível carregar os detalhes do chamado.');
             }
         });
+}
+
+async function sincronizarPendenciasGarantiasTopbar() {
+    const cfg = window.NEXACORE_ALERTAS_TAREFAS = window.NEXACORE_ALERTAS_TAREFAS || {};
+    const ctx = cfg.ctx || document.body.dataset.appContextPath || '';
+    const idFilial = obterIdFilialAlerta();
+    const queryFilial = idFilial ? `&idFilial=${encodeURIComponent(idFilial)}` : '';
+
+    try {
+        const resp = await fetch(
+            `${ctx}/api/garantias?acao=contadores${queryFilial}&_=${Date.now()}`,
+            {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                cache: 'no-store'
+            }
+        );
+        const data = await resp.json();
+        if (!resp.ok) {
+            console.warn('Falha ao consultar alertas de garantias:', data);
+            return;
+        }
+
+        if (idFilial) cfg.idFilial = idFilial;
+        cfg.garantiasUrgentes15 = Number(data.urgente15 || 0);
+        cfg.garantiasSemData = Number(data.semData || 0);
+        renderizarAlertasTarefas();
+    } catch (err) {
+        console.error('Erro ao buscar alertas de garantias para o sininho:', err);
+    }
 }
 
 function iniciarRelogioTempoReal() {
@@ -126,25 +193,44 @@ function iniciarRelogioTempoReal() {
 function renderizarAlertasTarefas() {
     const cfg = window.NEXACORE_ALERTAS_TAREFAS || {};
     const ctx = cfg.ctx || document.body.dataset.appContextPath || '';
+    const idFilial = obterIdFilialAlerta();
 
-    const tarefas = REGRAS_TAREFAS
+    const tarefasComQtd = REGRAS_TAREFAS
         .map(regra => ({ ...regra, qtd: Number(cfg[regra.chave] || 0) }))
-        .filter(item => item.qtd > 0)
-        .map(item => ({
+        .filter(item => item.qtd > 0);
+
+    const tarefas = tarefasComQtd.map(item => {
+        const sep = item.rota.includes('?') ? '&' : '?';
+        const filialParam = idFilial ? `${sep}idFilial=${encodeURIComponent(idFilial)}` : '';
+        return {
+            chave: item.chave,
+            qtd: item.qtd,
             titulo: item.titulo(item.qtd),
             descricao: item.descricao,
             icone: item.icone,
-            url: `${ctx}${item.rota}`
-        }));
+            url: `${ctx}${item.rota}${filialParam}`
+        };
+    });
 
     const total = tarefas.length;
+    const storageKey = chaveStorageAlertaLido(idFilial);
+    const assinaturaAtual = obterAssinaturaAlertas(idFilial, tarefasComQtd);
+    const assinaturaLida = total > 0 ? sessionStorage.getItem(storageKey) : null;
+
+    if (total === 0) {
+        sessionStorage.removeItem(storageKey);
+    }
+
+    const destaqueAtivo = total > 0 && assinaturaLida !== assinaturaAtual;
+
     const badge = document.getElementById('badge-alertas-tarefas');
     const resumo = document.getElementById('resumo-alertas-tarefas');
     const lista = document.getElementById('lista-alertas-tarefas');
 
     if (badge) {
         badge.textContent = total;
-        badge.style.display = total > 0 ? '' : 'none';
+        badge.classList.toggle('d-none', !destaqueAtivo);
+        badge.style.display = destaqueAtivo ? '' : 'none';
     }
     if (resumo) resumo.textContent = total;
 
@@ -156,7 +242,7 @@ function renderizarAlertasTarefas() {
     }
 
     lista.innerHTML = tarefas.map(t => `
-        <a href="${t.url}" class="list-group-item list-group-item-action d-flex align-items-start gap-2 py-2">
+        <a href="${t.url}" data-alerta-chave="${t.chave}" class="list-group-item list-group-item-action d-flex align-items-start gap-2 py-2">
             <i class="bi ${t.icone} fs-6 mt-1"></i>
             <div>
                 <div class="fw-semibold">${t.titulo}</div>
@@ -164,6 +250,25 @@ function renderizarAlertasTarefas() {
             </div>
         </a>
     `).join('');
+
+    const marcarComoLido = () => {
+        if (total <= 0) return;
+        sessionStorage.setItem(storageKey, assinaturaAtual);
+        if (badge) {
+            badge.classList.add('d-none');
+            badge.style.display = 'none';
+        }
+    };
+
+    lista.querySelectorAll('a[data-alerta-chave]').forEach(link => {
+        link.addEventListener('click', marcarComoLido);
+    });
+
+    const dropdownContainer = badge ? badge.closest('.dropdown') : null;
+    if (dropdownContainer && !dropdownContainer.dataset.alertaShownBound) {
+        dropdownContainer.dataset.alertaShownBound = '1';
+        dropdownContainer.addEventListener('shown.bs.dropdown', marcarComoLido);
+    }
 }
 async function sincronizarPendenciasRecebimentoTopbar() {
     const cfg = window.NEXACORE_ALERTAS_TAREFAS = window.NEXACORE_ALERTAS_TAREFAS || {};
@@ -196,6 +301,7 @@ async function sincronizarPendenciasRecebimentoTopbar() {
             ? data.length
             : Number(data.total ?? (Array.isArray(data.itens) ? data.itens.length : 0));
 
+        if (idFilial && !cfg.idFilial) cfg.idFilial = idFilial;
         cfg.recebimentosPendentes = total;
         renderizarAlertasTarefas();
     } catch (err) {
@@ -264,9 +370,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     iniciarRelogioTempoReal();
     renderizarAlertasTarefas();
-	
-	sincronizarPendenciasRecebimentoTopbar();
+
+    sincronizarPendenciasRecebimentoTopbar();
     setInterval(sincronizarPendenciasRecebimentoTopbar, 60000);
+
+    sincronizarPendenciasGarantiasTopbar();
+    setInterval(sincronizarPendenciasGarantiasTopbar, 60000);
 
     if (typeof window.initGlobalBranding === 'function') {
         window.initGlobalBranding();

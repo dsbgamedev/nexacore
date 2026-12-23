@@ -1,0 +1,155 @@
+@charset "UTF-8";
+:root {
+    --gar-bg: #f4f6f9;
+    --gar-surface: #ffffff;
+    --gar-dark: #0f172a;
+    --gar-border: #e2e8f0;
+    --gar-text: #1e293b;
+    --gar-muted: #64748b;
+}
+
+.gar-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 0.85rem;
+}
+
+.gar-kpi-card {
+    background: var(--gar-surface);
+    border: 1px solid var(--gar-border);
+    border-left: 4px solid var(--gar-dark);
+    border-radius: 10px;
+    padding: 0.9rem 1rem;
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.gar-kpi-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+}
+
+.gar-kpi-card.kpi-urgente { border-left-color: #dc2626; }
+.gar-kpi-card.kpi-sem-data { border-left-color: #d97706; }
+.gar-kpi-card.kpi-concluido { border-left-color: #16a34a; }
+.gar-kpi-card.kpi-ativos { border-left-color: #2563eb; }
+
+/* Trava a altura dos gráficos para evitar loop de resize no Chart.js */
+.gar-chart-box {
+    position: relative;
+    height: 260px;
+    width: 100%;
+    overflow: hidden;
+}
+
+.gar-chart-box canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+}
+
+.gar-dash-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: nowrap;
+}
+
+.gar-dash-select {
+    width: 175px;
+    min-width: 175px;
+    flex: 0 0 auto;
+}
+
+.gar-dash-search {
+    width: 280px;
+    min-width: 220px;
+    flex: 0 0 auto;
+}
+
+.gar-sortable {
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+}
+
+.gar-sortable i {
+    font-size: 0.72rem;
+    opacity: 0.55;
+    margin-left: 2px;
+}
+
+.gar-sortable.is-sorted i {
+    opacity: 1;
+}
+
+.gar-cell-truncate {
+    max-width: 190px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.gar-progress {
+    height: 7px;
+    background-color: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.gar-top-fornecedores th {
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    color: var(--gar-muted);
+}
+
+.badge-plan {
+    background-color: #e2e8f0;
+    color: #0f172a;
+    font-weight: 700;
+    border-radius: 6px;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    display: inline-block;
+}
+
+.sla-badge {
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.28rem 0.55rem;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.sla-URGENTE_15, .sla-RECUSADO { background-color: #fee2e2; color: #991b1b; }
+.sla-SEM_DATA { background-color: #fef3c7; color: #92400e; }
+.sla-CONCLUIDO { background-color: #dcfce7; color: #166534; }
+.sla-NO_PRAZO { background-color: #dbeafe; color: #1e40af; }
+
+.gar-historico-item {
+    border-left: 3px solid #0f172a;
+    padding: 0.55rem 0.8rem;
+    background: #f8fafc;
+    border-radius: 0 8px 8px 0;
+    margin-bottom: 0.65rem;
+}
+
+.gar-historico-meta {
+    font-size: 0.78rem;
+    color: var(--gar-muted);
+    margin-bottom: 0.2rem;
+}
+
+@media (max-width: 768px) {
+    .gar-dash-controls {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .gar-dash-select,
+    .gar-dash-search {
+        width: 100%;
+        min-width: 0;
+        flex: 1 1 100%;
+    }
+}

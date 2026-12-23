@@ -1,0 +1,16 @@
+@charset "UTF-8";
+
+.rel-kpi { border-left: 4px solid #0f172a; }
+.rel-kpi.recebida { border-left-color: #0d6efd; }
+.rel-kpi.emitida { border-left-color: #6f42c1; }
+.rel-kpi.ativo { border-left-color: #198754; }
+.rel-kpi.cancelado { border-left-color: #dc3545; }
+.rel-kpi-emitida-vlr { color: #6f42c1; }
+.rel-cell-trunc { max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media print {
+    .nexacore-sidebar, .nexacore-topbar, .no-print, footer { display: none !important; }
+    .nexacore-main { margin: 0 !important; padding: 0 !important; width: 100% !important; }
+    .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+    @page { margin: 10mm; }
+}

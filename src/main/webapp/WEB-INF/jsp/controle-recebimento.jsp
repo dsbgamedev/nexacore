@@ -95,10 +95,8 @@
                         </div>
                     </div>
                 </div>
-                
             </div>
-			
-            <!-- Filtros -->
+
             <!-- Filtros -->
             <div class="card shadow-sm mb-4">
                 <div class="card-body row g-2 align-items-end">
@@ -137,20 +135,23 @@
             <!-- Tabela -->
             <div class="card shadow-sm recebimento-tabela-card">
                 <div class="table-responsive">
-                	<div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3">
-                    <div id="paginacaoInfo" class="small text-muted">Mostrando 0 de 0 registros</div>
-                    <nav aria-label="Paginação de registros">
-                        <ul id="paginacaoControles" class="pagination pagination-sm mb-0"></ul>
-                    </nav>
-                </div>
+                    <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3">
+                        <div id="paginacaoInfo" class="small text-muted">Mostrando 0 de 0 registros</div>
+                        <nav aria-label="Paginação de registros">
+                            <ul id="paginacaoControles" class="pagination pagination-sm mb-0"></ul>
+                        </nav>
+                    </div>
                     <table class="table table-hover align-middle mb-0 recebimento-tabela">
                         <thead class="table-light">
                             <tr>
                                 <th>ID</th>
                                 <th>Tipo</th>
+                                <th>Planej.</th>
                                 <th>Parceiro</th>
                                 <th>Nº Nota</th>
                                 <th>Pedido Cross</th>
+                                <th>Emissão</th>
+                                <th>Recebida</th>
                                 <th>Lançamento</th>
                                 <th class="text-end">Qtd</th>
                                 <th class="text-end">Valor (R$)</th>
@@ -162,7 +163,7 @@
                         </thead>
                         <tbody id="corpoTabelaRecebimento">
                             <tr>
-                                <td colspan="12" class="text-center py-4 text-muted">Carregando registros...</td>
+                                <td colspan="15" class="text-center py-4 text-muted">Carregando registros...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -185,10 +186,16 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
                 </div>
                 <div class="modal-body row g-3">
-                    <div class="col-md-6">
-                        <label for="movTipo" class="form-label">Tipo de Movimentação</label>
+                    <div class="col-md-4">
+                        <label for="movTipo" class="form-label">Tipo de Movimentação <span class="text-danger">*</span></label>
                         <select id="movTipo" name="tipoMovimentacao" class="form-select nav-enter" required>
                             <option value="">Carregando tipos...</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="movPlanejamento" class="form-label">Planejamento <span class="text-danger">*</span></label>
+                        <select id="movPlanejamento" name="idPlanejamento" class="form-select nav-enter" required>
+                            <option value="">Selecione...</option>
                         </select>
                     </div>
                     <div class="col-md-3">
@@ -217,14 +224,22 @@
                         <input id="movPedidoCross" name="pedidoCross" type="text" class="form-control nav-enter">
                     </div>
                     <div class="col-md-4">
+                        <label for="movDataEmissao" class="form-label">Data Emissão <span class="text-danger">*</span></label>
+                        <input id="movDataEmissao" name="dataEmissao" type="date" class="form-control nav-enter" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="movDataRecebida" class="form-label">Data Recebida <span class="text-danger">*</span></label>
+                        <input id="movDataRecebida" name="dataRecebida" type="date" class="form-control nav-enter" required>
+                    </div>
+                    <div class="col-md-4">
                         <label for="movDataLancamento" class="form-label">Data Lançamento</label>
                         <input id="movDataLancamento" name="dataLancamento" type="date" class="form-control nav-enter">
                     </div>
-                   <div class="col-md-4">
+                    <div class="col-md-6">
                         <label for="movQtdItens" class="form-label">Qtd. Itens</label>
                         <input id="movQtdItens" name="qtdItens" type="text" inputmode="numeric" autocomplete="off" class="form-control nav-enter" value="1" required>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                         <label for="movValorTotal" class="form-label">Valor Total (R$)</label>
                         <input id="movValorTotal" name="valorTotal" type="text" inputmode="numeric" autocomplete="off" class="form-control nav-enter" value="0,00">
                     </div>

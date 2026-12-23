@@ -6,6 +6,7 @@ import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSerializer;
 
 import dao.ControleRecebimentoDAO;
+import dao.PlanejamentoDAO;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
@@ -16,6 +17,7 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.Part;
 import dto.OpcaoRecebimentoDTO;
 import model.RecebimentoMovimentacao;
+import model.Planejamento;
 import model.Usuario;
 import util.AuditoriaService;
 import util.RecebimentoUtil;
@@ -49,6 +51,7 @@ public class ControleRecebimentoServlet extends HttpServlet {
     );
 
     private ControleRecebimentoDAO dao;
+    private PlanejamentoDAO planejamentoDao;
     private final Gson gson = new GsonBuilder()
             .registerTypeAdapter(LocalDate.class, (JsonSerializer<LocalDate>) (src, typeOfSrc, context) ->
                     src == null ? null : new JsonPrimitive(src.toString()))
@@ -57,6 +60,7 @@ public class ControleRecebimentoServlet extends HttpServlet {
     @Override
     public void init() throws ServletException {
         this.dao = new ControleRecebimentoDAO();
+        this.planejamentoDao = new PlanejamentoDAO();
     }
 
     @Override
@@ -226,9 +230,11 @@ public class ControleRecebimentoServlet extends HttpServlet {
         try {
             List<OpcaoRecebimentoDTO> tipos = dao.listarTiposAtivos();
             List<OpcaoRecebimentoDTO> statusList = dao.listarStatusAtivos();
+            List<Planejamento> planejamentos = planejamentoDao.listarAtivos();
             resp.getWriter().write(gson.toJson(Map.of(
                     "tipos", tipos,
-                    "status", statusList
+                    "status", statusList,
+                    "planejamentos", planejamentos
             )));
         } catch (Exception e) {
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
@@ -240,6 +246,7 @@ public class ControleRecebimentoServlet extends HttpServlet {
         try {
             List<OpcaoRecebimentoDTO> tiposAtivos = dao.listarTiposAtivos();
             List<OpcaoRecebimentoDTO> statusAtivos = dao.listarStatusAtivos();
+            List<Planejamento> planejamentosAtivos = planejamentoDao.listarAtivos();
 
             int idTipo = RecebimentoUtil.parseIntOrDefault(req.getParameter("idTipoMovimentacao"), 0);
             String tipoCodigo = RecebimentoUtil.trimToNull(req.getParameter("tipoMovimentacao"));
@@ -248,6 +255,49 @@ public class ControleRecebimentoServlet extends HttpServlet {
             if (tipoEscolhido == null) {
                 resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 resp.getWriter().write(gson.toJson(Map.of("erro", "Tipo de movimentação é obrigatório.")));
+                return;
+            }
+
+            int idPlanejamento = RecebimentoUtil.parseIntOrDefault(req.getParameter("idPlanejamento"), 0);
+            Planejamento planejamentoEscolhido = resolverPlanejamento(planejamentosAtivos, idPlanejamento);
+            if (planejamentoEscolhido == null) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write(gson.toJson(Map.of("erro", "Planejamento é obrigatório.")));
+                return;
+            }
+
+            LocalDate dataEmissao = RecebimentoUtil.parseLocalDateOrNull(req.getParameter("dataEmissao"));
+            if (dataEmissao == null) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write(gson.toJson(Map.of("erro", "Data de emissão é obrigatória.")));
+                return;
+            }
+
+            LocalDate dataRecebida = RecebimentoUtil.parseLocalDateOrNull(req.getParameter("dataRecebida"));
+            if (dataRecebida == null) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write(gson.toJson(Map.of("erro", "Data recebida é obrigatória.")));
+                return;
+            }
+
+            LocalDate dataLanc = RecebimentoUtil.parseLocalDateOrNull(req.getParameter("dataLancamento"));
+            if (dataLanc == null) {
+                dataLanc = LocalDate.now();
+            }
+
+            if (dataRecebida.isBefore(dataEmissao)) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write(gson.toJson(Map.of("erro", "Data recebida não pode ser menor que a data de emissão.")));
+                return;
+            }
+            if (dataEmissao.isAfter(dataLanc)) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write(gson.toJson(Map.of("erro", "Data de emissão não pode ser maior que a data de lançamento.")));
+                return;
+            }
+            if (dataRecebida.isAfter(dataLanc)) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.getWriter().write(gson.toJson(Map.of("erro", "Data recebida não pode ser maior que a data de lançamento.")));
                 return;
             }
 
@@ -325,6 +375,9 @@ public class ControleRecebimentoServlet extends HttpServlet {
             item.setTipoDescricao(tipoEscolhido.getDescricao());
             item.setTipoMovimentacao(tipoEscolhido.getCodigo());
 
+            item.setIdPlanejamento(planejamentoEscolhido.getId());
+            item.setPlanejamento(planejamentoEscolhido);
+
             String direcaoParam = req.getParameter("direcao");
             if (RecebimentoUtil.trimToNull(direcaoParam) == null && tipoEscolhido.getDirecaoPadrao() != null) {
                 direcaoParam = tipoEscolhido.getDirecaoPadrao();
@@ -334,11 +387,9 @@ public class ControleRecebimentoServlet extends HttpServlet {
             item.setParceiroNome(RecebimentoUtil.trimToNull(req.getParameter("parceiroNome")));
             item.setNumeroNota(numeroNota);
             item.setPedidoCross(pedidoCross);
-            item.setDataEmissao(RecebimentoUtil.parseLocalDateOrNull(req.getParameter("dataEmissao")));
-            item.setDataRecebida(RecebimentoUtil.parseLocalDateOrNull(req.getParameter("dataRecebida")));
-
-            LocalDate dataLanc = RecebimentoUtil.parseLocalDateOrNull(req.getParameter("dataLancamento"));
-            item.setDataLancamento(dataLanc != null ? dataLanc : LocalDate.now());
+            item.setDataEmissao(dataEmissao);
+            item.setDataRecebida(dataRecebida);
+            item.setDataLancamento(dataLanc);
 
             item.setQtdItens(RecebimentoUtil.parseBigDecimalOrZero(req.getParameter("qtdItens")));
             item.setValorTotal(RecebimentoUtil.parseBigDecimalOrZero(req.getParameter("valorTotal")));
@@ -388,7 +439,6 @@ public class ControleRecebimentoServlet extends HttpServlet {
             resp.getWriter().write(gson.toJson(Map.of("erro", e.getMessage())));
         }
     }
-
     private int resolverIdFilialRequisicao(HttpServletRequest req) {
         String paramFilial = RecebimentoUtil.trimToNull(req.getParameter("idFilial"));
         if (paramFilial != null) {
@@ -638,6 +688,18 @@ public class ControleRecebimentoServlet extends HttpServlet {
             }
             if (codigo != null && codigo.equalsIgnoreCase(t.getCodigo())) {
                 return t;
+            }
+        }
+        return null;
+    }
+
+    private Planejamento resolverPlanejamento(List<Planejamento> planejamentos, int idPlanejamento) {
+        if (idPlanejamento <= 0) {
+            return null;
+        }
+        for (Planejamento p : planejamentos) {
+            if (p.getId() != null && p.getId() == idPlanejamento) {
+                return p;
             }
         }
         return null;

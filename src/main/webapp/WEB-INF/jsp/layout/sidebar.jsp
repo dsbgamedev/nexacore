@@ -42,7 +42,7 @@
 <c:set var="canSeeControleRecebimento" value="${hasFullAccess or fn:contains(modulosStr, ',controle_recebimento,') or sessionScope.usuarioLogado.temPermissao('controle_recebimento', 'CONSULTAR') or sessionScope.usuarioLogado.temPermissao('controle_recebimento', 'INSERIR') or sessionScope.usuarioLogado.temPermissao('controle_recebimento', 'EDITAR')}" />
 <c:set var="canWriteControleRecebimento" value="${hasFullAccess or sessionScope.usuarioLogado.temPermissao('controle_recebimento', 'INSERIR') or sessionScope.usuarioLogado.temPermissao('controle_recebimento', 'EDITAR')}" />
 <c:set var="canSeeResumoRecebimento" value="${hasFullAccess or fn:contains(modulosStr, ',resumo_recebimento,') or sessionScope.usuarioLogado.temPermissao('resumo_recebimento', 'CONSULTAR')}" />
-<c:set var="canSeeControleGarantias" value="${hasFullAccess or fn:contains(modulosStr, ',controle_garantias,') or sessionScope.usuarioLogado.temPermissao('controle_garantias', 'CONSULTAR') or sessionScope.usuarioLogado.temPermissao('controle_garantias', 'INSERIR') or sessionScope.usuarioLogado.temPermissao('controle_garantias', 'EDITAR')}" />
+<c:set var="canSeeGarantiaServlet" value="${hasFullAccess or fn:contains(modulosStr, ',controle_garantias,') or sessionScope.usuarioLogado.temPermissao('controle_garantias', 'CONSULTAR') or sessionScope.usuarioLogado.temPermissao('controle_garantias', 'INSERIR') or sessionScope.usuarioLogado.temPermissao('controle_garantias', 'EDITAR')}" />
 <c:set var="canSeeEmpresas" value="${isSuperAdmin}" />
 <c:set var="canSeeAtributo" value="${isSuperAdmin}" /> 
 <c:set var="canSeeAuditoria" value="${isSuperAdmin}" />  
@@ -145,9 +145,27 @@
                     <c:if test="${canSeeResumoRecebimento}">
                         <li><a href="<%=ctx%>/ResumoRecebimentoServlet"><i class="bi bi-bar-chart-line"></i> Resumo Recebimento</a></li>
                     </c:if>
-                    <c:if test="${canSeeControleGarantias}">
-                        <li><a href="<%=ctx%>/ControleGarantiasServlet"><i class="bi bi-shield-check"></i> Garantias</a></li>
+                    <c:if test="${canSeeGarantiaServlet}">
+                        <li><a href="<%=ctx%>/GarantiaServlet"><i class="bi bi-shield-check"></i> Garantias</a></li>
+                        <li><a href="<%=ctx%>/DashboardGarantiaServlet"><i class="bi bi-graph-up-arrow"></i> Dashboard Garantias</a></li>
                     </c:if>
+                </ul>
+            </div>
+        </c:if>
+        
+        <!-- RELATÓRIOS -->
+        <c:if test="${canSeeControleRecebimento or canSeeResumoRecebimento}">
+            <div class="sidebar-dropdown-group collapsed">
+                <span class="menu-category dropdown-toggle-title" onclick="toggleSidebarMenu(this)">
+                    <span>RELATÓRIOS</span>
+                    <i class="bi bi-chevron-down toggle-icon"></i>
+                </span>
+                <ul class="sidebar-menu">
+                    <li>
+                        <a href="<%=ctx%>/RelatorioRecebimentoServlet">
+                            <i class="bi bi-file-earmark-bar-graph"></i> Recebimento
+                        </a>
+                    </li>
                 </ul>
             </div>
         </c:if>
