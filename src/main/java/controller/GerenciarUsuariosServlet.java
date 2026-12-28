@@ -4,8 +4,8 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSerializer;
-import dao.LogDAO;
 import dao.UsuarioDAO;
+import dao.AuditoriaDAO;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -14,6 +14,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import model.Usuario;
 import model.enums.PerfilUsuario;
+
+import model.Auditoria;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -129,12 +131,23 @@ public class GerenciarUsuariosServlet extends HttpServlet {
                 }
 
                 if (usuarioDAO.excluirUsuario(id)) {
-                    // --- LOG INDIVIDUAL ---
+                    // --- AUDITORIA INDIVIDUAL ---
                     try {
-                        LogDAO.registrar(usuarioLogado.getId(), usuarioLogado.getUsername(), "EXCLUSÃO", "usuarios", 
-                            "Excluiu o utilizador: " + usuarioSendoExcluido.getUsername() + " (ID: " + id + ")", 
-                            request.getRemoteAddr());
-                    } catch (Exception e) { System.err.println("Erro Log: " + e.getMessage()); }
+                        Auditoria audit = new Auditoria();
+                        audit.setUsuarioId(Long.valueOf(usuarioLogado.getId()));
+                        audit.setUsuarioNome(usuarioLogado.getUsername());
+                        audit.setModulo("usuarios");
+                        audit.setAcao("EXCLUIR");
+                        audit.setEntidade("usuario");
+                        audit.setRegistroId(Long.valueOf(id));
+                        audit.setDescricao("Excluiu o usuário: " + usuarioSendoExcluido.getUsername() + " (ID: " + id + ")");
+                        audit.setDadosAnteriores("username=" + usuarioSendoExcluido.getUsername() + ", perfil=" + usuarioSendoExcluido.getPerfil());
+                        audit.setIpOrigem(request.getRemoteAddr());
+                        audit.setSucesso(true);
+                        AuditoriaDAO.registrar(audit);
+                    } catch (Exception e) {
+                        System.err.println("Erro Auditoria: " + e.getMessage());
+                    }
 
                     responseMap.put("success", true);
                     responseMap.put("message", "Usuário excluído com sucesso!");
@@ -162,12 +175,22 @@ public class GerenciarUsuariosServlet extends HttpServlet {
                     if (!idsRealmenteExcluir.isEmpty()) {
                         int rowsAffected = usuarioDAO.excluirMultiplosUsuarios(idsRealmenteExcluir);
                         if (rowsAffected > 0) {
-                            // --- LOG MÚLTIPLO ---
+                            // --- AUDITORIA MÚLTIPLA ---
                             try {
-                                LogDAO.registrar(usuarioLogado.getId(), usuarioLogado.getUsername(), "EXCLUSÃO MÚLTIPLA", "usuarios", 
-                                    "Excluiu " + rowsAffected + " utilizadores: [" + String.join(", ", nomesParaLog) + "]", 
-                                    request.getRemoteAddr());
-                            } catch (Exception e) { System.err.println("Erro Log: " + e.getMessage()); }
+                                Auditoria audit = new Auditoria();
+                                audit.setUsuarioId(Long.valueOf(usuarioLogado.getId()));
+                                audit.setUsuarioNome(usuarioLogado.getUsername());
+                                audit.setModulo("usuarios");
+                                audit.setAcao("EXCLUIR_MULTIPLO");
+                                audit.setEntidade("usuario");
+                                audit.setDescricao("Excluiu " + rowsAffected + " usuário(s): [" + String.join(", ", nomesParaLog) + "]");
+                                audit.setDadosAnteriores("ids=" + idsRealmenteExcluir + ", usuarios=" + nomesParaLog);
+                                audit.setIpOrigem(request.getRemoteAddr());
+                                audit.setSucesso(true);
+                                AuditoriaDAO.registrar(audit);
+                            } catch (Exception e) {
+                                System.err.println("Erro Auditoria: " + e.getMessage());
+                            }
 
                             responseMap.put("success", true);
                             responseMap.put("message", rowsAffected + " usuário(s) excluído(s) com sucesso!");
@@ -205,11 +228,24 @@ public class GerenciarUsuariosServlet extends HttpServlet {
 
                 if (usuarioDAO.atualizarStatus(id, novoStatus)) {
                     try {
-                        String acaoLog = novoStatus ? "ATIVAÇÃO DE USUÁRIO" : "DESATIVAÇÃO DE USUÁRIO";
-                        LogDAO.registrar(usuarioLogado.getId(), usuarioLogado.getUsername(), acaoLog, "usuarios", 
-                            "Alterou o status do usuário: " + usuarioAlvo.getUsername() + " (ID: " + id + ") para " + (novoStatus ? "Ativo" : "Inativo"), 
-                            request.getRemoteAddr());
-                    } catch (Exception e) { System.err.println("Erro Log: " + e.getMessage()); }
+                        String acaoAudit = novoStatus ? "ATIVAR_USUARIO" : "DESATIVAR_USUARIO";
+                        Auditoria audit = new Auditoria();
+                        audit.setUsuarioId(Long.valueOf(usuarioLogado.getId()));
+                        audit.setUsuarioNome(usuarioLogado.getUsername());
+                        audit.setModulo("usuarios");
+                        audit.setAcao(acaoAudit);
+                        audit.setEntidade("usuario");
+                        audit.setRegistroId(Long.valueOf(id));
+                        audit.setDescricao("Alterou o status do usuário: " + usuarioAlvo.getUsername()
+                                + " (ID: " + id + ") para " + (novoStatus ? "Ativo" : "Inativo"));
+                        audit.setDadosAnteriores("ativo=" + usuarioAlvo.isAtivo());
+                        audit.setDadosNovos("ativo=" + novoStatus);
+                        audit.setIpOrigem(request.getRemoteAddr());
+                        audit.setSucesso(true);
+                        AuditoriaDAO.registrar(audit);
+                    } catch (Exception e) {
+                        System.err.println("Erro Auditoria: " + e.getMessage());
+                    }
 
                     responseMap.put("success", true);
                     responseMap.put("message", "Status do usuário alterado com sucesso!");
@@ -282,4 +318,24 @@ public class GerenciarUsuariosServlet extends HttpServlet {
             request.getRequestDispatcher("/WEB-INF/jsp/gerenciar-usuarios.jsp").forward(request, response);
         }
     }
+    
+    private void registrarAuditoria(Usuario ator, String acao, String entidade, Long registroId,
+            String descricao, String ipOrigem, boolean sucesso) {
+		try {
+		Auditoria audit = new Auditoria();
+		audit.setUsuarioId(ator != null ? Long.valueOf(ator.getId()) : null);
+		audit.setUsuarioNome(ator != null ? ator.getUsername() : "SISTEMA");
+		audit.setModulo("usuarios");
+		audit.setAcao(acao);
+		audit.setEntidade(entidade);
+		audit.setRegistroId(registroId);
+		audit.setDescricao(descricao);
+		audit.setIpOrigem(ipOrigem);
+		audit.setSucesso(sucesso);
+		AuditoriaDAO.registrar(audit);
+		} catch (Exception e) {
+		System.err.println("Erro ao registrar auditoria em GerenciarUsuariosServlet: " + e.getMessage());
+		}
+    }
+    
 }

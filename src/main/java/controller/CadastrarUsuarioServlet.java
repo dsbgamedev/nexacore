@@ -1,6 +1,8 @@
 package controller;
 
 import dao.UsuarioDAO;
+import dao.AuditoriaDAO;
+import model.Auditoria;
 import model.Usuario;
 import model.enums.PerfilUsuario;
 import dto.ModuloDTO; 
@@ -597,4 +599,27 @@ public class CadastrarUsuarioServlet extends HttpServlet {
 			out.close();
 		}
 	}
+	
+	
+	private void registrarAuditoriaUsuario(Usuario ator, String acao, Long registroId,
+	    String descricao, String dadosAnteriores,
+	    String dadosNovos, String ipOrigem, boolean sucesso) {
+		try {
+				Auditoria audit = new Auditoria();
+				audit.setUsuarioId(ator != null ? Long.valueOf(ator.getId()) : null);
+				audit.setUsuarioNome(ator != null ? ator.getUsername() : "SISTEMA");
+				audit.setModulo("usuarios");
+				audit.setAcao(acao);
+				audit.setEntidade("usuario");
+				audit.setRegistroId(registroId);
+				audit.setDescricao(descricao);
+				audit.setDadosAnteriores(dadosAnteriores);
+				audit.setDadosNovos(dadosNovos);
+				audit.setIpOrigem(ipOrigem);
+				audit.setSucesso(sucesso);
+				AuditoriaDAO.registrar(audit);
+			} catch (Exception e) {
+				System.err.println("Erro ao registrar auditoria em CadastrarUsuarioServlet: " + e.getMessage());
+			}
+		}
 }

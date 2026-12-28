@@ -15,8 +15,14 @@ import java.time.LocalDate;
 import java.sql.Date; 
 import java.sql.Time; 
 
+/**
+ * DAO principal de persistência para a tabela {@code frete}.
+ * Responsável pelo CRUD (inserção, atualização, exclusão e busca por ID),
+ * checagem de NF duplicada por transportadora, listagens paginadas por filial
+ * e contagem de registros para o lançamento/busca de fretes.
+ */
 public class FreteDAO {
-    
+	// Queries SQL base do módulo (inserção, atualização e consulta com join de transportadora)
     private static final String SQL_INSERT = 
         "INSERT INTO frete (id_transportadora, nota_fiscal, volume, peso_liquido, valor_nf, observacao, nome_empresa, nome_cliente, valor_frete, id_filial, porcentagem_frete) " +
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
@@ -35,7 +41,8 @@ public class FreteDAO {
             "JOIN transportadoras t ON f.id_transportadora = t.id_transportadora";
     
     private static final String SQL_SELECT_BY_ID = SQL_SELECT_JOIN + " WHERE f.id = ?";
-
+    
+    // Verifica se já existe lançamento com a mesma NF (case-insensitive) para a transportadora
     public boolean existeNfParaTransportadora(String nf, int idTransp) throws SQLException {
         String sql = "SELECT COUNT(*) FROM frete WHERE UPPER(nota_fiscal) = UPPER(?) AND id_transportadora = ?";
         try (Connection conn = Conexao.conectar();
@@ -49,6 +56,7 @@ public class FreteDAO {
         return false;
     }
 
+    // Igual à verificação anterior, mas ignora o próprio registro em edição (id != idAtual)
     public boolean existeNfParaTransportadoraEdicao(String nf, int idTransp, int idAtual) throws SQLException {
         String sql = "SELECT COUNT(*) FROM frete WHERE UPPER(nota_fiscal) = UPPER(?) AND id_transportadora = ? AND id != ?";
         try (Connection conn = Conexao.conectar();
@@ -63,6 +71,7 @@ public class FreteDAO {
         return false;
     }
 
+    // Whitelist de ordenação: traduz chaves do front-end para colunas SQL seguras
     private String mapearColuna(String colunaJS) {
         if (colunaJS == null || colunaJS.isEmpty()) return "f.data_lancamento DESC, f.hora_lancamento DESC";
         
@@ -81,6 +90,7 @@ public class FreteDAO {
         }
     }
 
+    // Lista os fretes de uma data específica filtrados pela filial ativa, com paginação
     public List<Frete> listarFretesDoDiaPaginado(LocalDate dataConsulta, int limite, int offset, String orderBy, String orderDir, int idFilial) throws SQLException {
         List<Frete> listaFretes = new ArrayList<>();
         String colunaSql = mapearColuna(orderBy);
@@ -106,6 +116,7 @@ public class FreteDAO {
         return listaFretes;
     }
 
+   // Busca geral por termo em campos do frete e transportadora, restrita à filial ativa
     public List<Frete> listarPorTermoPaginado(String termo, int limite, int offset, String orderBy, String orderDir, int idFilial) throws SQLException {
         List<Frete> listaFretes = new ArrayList<>();
         String colunaSql = mapearColuna(orderBy);
@@ -131,7 +142,8 @@ public class FreteDAO {
         }
         return listaFretes;
     }
-
+    
+    // Hidrata o model Frete a partir do ResultSet, tratando campos numéricos nulos
     private Frete preencherFreteComTransportadora(ResultSet rs) throws SQLException {
     	Frete f = new Frete();
         
@@ -163,6 +175,7 @@ public class FreteDAO {
         return f;
     }
 
+    // Insere o frete, recupera o ID gerado e recarrega o registro completo (com nome da transportadora)
     public Frete salvarERetornar(Frete frete) throws SQLException {
         try (Connection conn = Conexao.conectar();
              PreparedStatement stmt = conn.prepareStatement(SQL_INSERT, Statement.RETURN_GENERATED_KEYS)) { 
@@ -176,6 +189,7 @@ public class FreteDAO {
         return null;
     }
 
+    // Atualiza todos os campos editáveis de um frete existente pelo ID
     public boolean atualizar(Frete frete) throws SQLException {
         try (Connection conn = Conexao.conectar();
              PreparedStatement stmt = conn.prepareStatement(SQL_UPDATE)) {
@@ -185,6 +199,7 @@ public class FreteDAO {
         }
     }
 
+   // Preenche os 11 parâmetros comuns de INSERT/UPDATE, normalizando textos em caixa alta e tratando nulos
     private void preencherStatement(PreparedStatement stmt, Frete frete) throws SQLException {
         stmt.setInt(1, frete.getIdTransportadora());
         stmt.setString(2, frete.getNotaFiscal() != null ? frete.getNotaFiscal().toUpperCase().trim() : null);
@@ -212,6 +227,7 @@ public class FreteDAO {
         }
     }
 
+    // Busca um frete por ID já trazendo o nome resolvido da transportadora (usado em auditoria e pós-save)
     public Frete buscarPorIdComNomeTransportadora(int id) throws SQLException {
         try (Connection conn = Conexao.conectar();
              PreparedStatement stmt = conn.prepareStatement(SQL_SELECT_BY_ID)) {
@@ -222,7 +238,8 @@ public class FreteDAO {
         }
         return null;
     }
-
+    
+    // Conta o total de fretes lançados na data para uma filial (suporte à paginação)
     public int contarTotalFretesDoDia(LocalDate dataConsulta, int idFilial) throws SQLException {
         String sql = "SELECT COUNT(id) FROM frete WHERE data_lancamento = ? AND id_filial = ?";
         try (Connection conn = Conexao.conectar();
@@ -236,6 +253,7 @@ public class FreteDAO {
         return 0;
     }
 
+    // Conta o total de resultados da busca geral por termo na filial ativa
     public int contarTotalFretesPorTermo(String termo, int idFilial) throws SQLException {
         String sql = "SELECT COUNT(f.id) FROM frete f " +
                      "JOIN transportadoras t ON f.id_transportadora = t.id_transportadora " +
@@ -254,6 +272,7 @@ public class FreteDAO {
         return 0;
     }
 
+   // Remove um frete pelo ID; o snapshot de auditoria é montado antes no FreteServlet
     public boolean excluir(int id) throws SQLException {
         String sql = "DELETE FROM frete WHERE id = ?";
         try (Connection conn = Conexao.conectar();

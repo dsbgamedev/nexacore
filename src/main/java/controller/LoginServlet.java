@@ -21,7 +21,8 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Properties;
 import java.util.stream.Collectors;
-import dao.LogDAO;
+import dao.AuditoriaDAO;
+import model.Auditoria;
 
 @WebServlet("/LoginServlet")
 public class LoginServlet extends HttpServlet {
@@ -210,17 +211,21 @@ public class LoginServlet extends HttpServlet {
                 // AQUI VOCÊ DEFINE A EMPRESA QUEM QUISER:// Ou se fosse outra: ("companyId", "translog");
                 session.setAttribute("companyId", "cbadiesel"); // Identificador correspondente ao seu branding.properties
                 // --- REGISTRO DE LOG ---
+             // --- REGISTRO DE AUDITORIA ---
                 try {
-                    LogDAO.registrar(
-                        usuarioDoBanco.getId(), 
-                        usuarioDoBanco.getUsername(), 
-                        "LOGIN", 
-                        "usuarios", 
-                        "Acesso realizado ao NexaCore. Unidade Ativa: " + usuarioCompleto.getUnidadeAtivaNome(), 
-                        request.getRemoteAddr()
-                    );
+                    Auditoria audit = new Auditoria();
+                    audit.setUsuarioId(Long.valueOf(usuarioDoBanco.getId()));
+                    audit.setUsuarioNome(usuarioDoBanco.getUsername());
+                    audit.setModulo("usuarios");
+                    audit.setAcao("LOGIN");
+                    audit.setEntidade("sessao");
+                    audit.setRegistroId(Long.valueOf(usuarioDoBanco.getId()));
+                    audit.setDescricao("Acesso realizado ao NexaCore. Unidade Ativa: " + usuarioCompleto.getUnidadeAtivaNome());
+                    audit.setIpOrigem(request.getRemoteAddr());
+                    audit.setSucesso(true);
+                    AuditoriaDAO.registrar(audit);
                 } catch (Exception e) {
-                    System.err.println("Erro ao registrar log de login no NexaCore: " + e.getMessage());
+                    System.err.println("Erro ao registrar auditoria de login no NexaCore: " + e.getMessage());
                 }
                 
                 System.out.println("NexaCore Login bem-sucedido para o usuário: " + usuarioDoBanco.getUsername());

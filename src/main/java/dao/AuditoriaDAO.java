@@ -98,6 +98,64 @@ public class AuditoriaDAO {
         return audit;
     }
     
+    public static void registrar(Auditoria audit) {
+        if (audit == null) {
+            return;
+        }
+
+        String sql = "INSERT INTO auditoria "
+                + "(data_hora, usuario_id, usuario_nome, modulo, acao, entidade, registro_id, "
+                + "descricao, dados_anteriores, dados_novos, ip_origem, sucesso) "
+                + "VALUES (COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?)";
+
+        try (Connection conn = Conexao.conectar();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setTimestamp(1, audit.getDataHora());
+
+            if (audit.getUsuarioId() != null) {
+                stmt.setLong(2, audit.getUsuarioId());
+            } else {
+                stmt.setNull(2, Types.BIGINT);
+            }
+
+            stmt.setString(3, audit.getUsuarioNome() != null ? audit.getUsuarioNome() : "SISTEMA/ANONIMO");
+            stmt.setString(4, audit.getModulo());
+            stmt.setString(5, audit.getAcao());
+            stmt.setString(6, audit.getEntidade());
+
+            if (audit.getRegistroId() != null) {
+                stmt.setLong(7, audit.getRegistroId());
+            } else {
+                stmt.setNull(7, Types.BIGINT);
+            }
+
+            stmt.setString(8, audit.getDescricao());
+            stmt.setString(9, normalizarJsonb(audit.getDadosAnteriores()));
+            stmt.setString(10, normalizarJsonb(audit.getDadosNovos()));
+            stmt.setString(11, audit.getIpOrigem());
+            stmt.setBoolean(12, audit.isSucesso());
+
+            stmt.executeUpdate();
+        } catch (SQLException e) {
+            System.err.println("Erro ao registrar auditoria [" + audit.getModulo() + "/" + audit.getAcao() + "]: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    private static String normalizarJsonb(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return "{}";
+        }
+        String trimmed = valor.trim();
+        if ((trimmed.startsWith("{") && trimmed.endsWith("}"))
+                || (trimmed.startsWith("[") && trimmed.endsWith("]"))) {
+            return trimmed;
+        }
+        String escapado = trimmed.replace("\\", "\\\\").replace("\"", "\\\"");
+        return "{\"texto\":\"" + escapado + "\"}";
+    }
+    
  // Método para excluir um registro de auditoria por ID
     public boolean excluir(Long id) {
         String sql = "DELETE FROM auditoria WHERE id = ?";

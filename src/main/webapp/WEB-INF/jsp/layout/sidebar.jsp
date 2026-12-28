@@ -117,19 +117,19 @@
             </div>
         </c:if>
         
-        <!-- FRETE -->
-        <c:if test="${canSeeFrete}">
-            <div class="sidebar-dropdown-group collapsed">
-                <span class="menu-category dropdown-toggle-title" onclick="toggleSidebarMenu(this)">
-                    <span>FRETE</span>
-                    <i class="bi bi-chevron-down toggle-icon"></i>
-                </span>
-                <ul class="sidebar-menu">
-                    <li><a href="<%=ctx%>/LancarFreteServlet"><i class="bi bi-truck-flatbed"></i> Lançar Frete</a></li>
-                    <li><a href="<%=ctx%>/ConsultaFreteServlet"><i class="bi bi-search"></i> Consultar Fretes</a></li>
-                </ul>
-            </div>
-        </c:if>
+       <!-- FRETE -->
+		<c:if test="${canSeeFrete}">
+		    <div class="sidebar-dropdown-group collapsed">
+		        <span class="menu-category dropdown-toggle-title" onclick="toggleSidebarMenu(this)">
+		            <span>FRETE</span>
+		            <i class="bi bi-chevron-down toggle-icon"></i>
+		        </span>
+		        <ul class="sidebar-menu">
+		            <li><a href="<%=ctx%>/FreteServlet?acao=lancamento"><i class="bi bi-truck-flatbed"></i> Lançar Frete</a></li>
+		            <li><a href="<%=ctx%>/FreteServlet?acao=consulta"><i class="bi bi-search"></i> Consultar Fretes</a></li>
+		        </ul>
+		    </div>
+		</c:if>
         
         <!-- RECEBIMENTO E PENDÊNCIAS -->
         <c:if test="${canSeeControleRecebimento or canSeeResumoRecebimento or canSeeControleGarantias}">

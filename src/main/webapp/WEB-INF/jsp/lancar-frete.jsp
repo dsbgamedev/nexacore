@@ -51,9 +51,9 @@
                 </div>
                 <hr class="border-secondary opacity-25 my-3">
                 <div class="d-flex flex-wrap gap-2">
-                    <a href="${pageContext.request.contextPath}/ConsultaFreteServlet" class="btn btn-primary btn-sm px-3 py-2 fw-semibold">
-                        <i class="fas fa-search me-1"></i> Consultar Fretes
-                    </a>
+                    <a href="${pageContext.request.contextPath}/FreteServlet?acao=consulta" class="btn btn-primary btn-sm px-3 py-2 fw-semibold">
+					    <i class="fas fa-search me-1"></i> Consultar Fretes
+					</a>
                     <a href="${pageContext.request.contextPath}/MenuServlet" class="btn btn-dark border-secondary btn-sm px-3 py-2 fw-semibold">
                         <i class="fas fa-home me-1"></i> Menu
                     </a>
@@ -68,7 +68,7 @@
                     <i class="fas fa-edit"></i> DADOS DO LANÇAMENTO
                 </div>
 
-                <form id="formFrete" data-action-url="${pageContext.request.contextPath}/LancarFreteServlet" method="post">
+               <form id="formFrete" data-action-url="${pageContext.request.contextPath}/FreteServlet" method="post">
                     <input type="hidden" id="idFrete" name="idFrete" value="">
                     <input type="hidden" id="usuarioUnidadeId" value="${sessionScope.usuarioLogado.unidadeAtivaId}">
                     <input type="hidden" id="valorFreteHidden" name="valorFrete" value="0.00" />

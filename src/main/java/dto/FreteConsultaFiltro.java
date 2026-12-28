@@ -9,24 +9,31 @@ import util.LocalTimeAdapter;
 import java.time.LocalDate; 
 import java.time.LocalTime; 
 
-
 /**
  * Data Transfer Object (DTO) para encapsular os critérios de filtro da consulta de fretes.
+ * e filial ativa usados na consulta e na exportação de fretes.
+ * Implementa {@link Serializable} para permitir repasse entre camadas/sessão se necessário.
  */
 public class FreteConsultaFiltro implements Serializable {
 
     private static final long serialVersionUID = 1L; // Boa prática para Serializable
 
+    // Intervalo de datas de lançamento (formato esperado conforme o front-end/DAO)
     private String dataInicio;
     private String dataFim;
+   
+    // Filtro opcional por transportadora (nulo/0 indica todas)
     private Integer idTransportadora;
+   
+    // Texto livre de busca e coluna alvo selecionada na consulta
     private String termoPesquisa;
-    
-    // --- NOVO CAMPO ADICIONADO PARA CORRIGIR O ERRO ---
     private String campoPesquisa; 
-    
+   
+    // Ordenação dinâmica aplicada pela consulta
     private String sortColumn;
     private String sortDirection;
+    
+    // Filial/unidade ativa do usuário para isolar os registros da operação
     private Integer idFilial;
 
     // Construtor
@@ -99,6 +106,7 @@ public class FreteConsultaFiltro implements Serializable {
         this.sortDirection = sortDirection;
     }
     
+    // Facilita depuração e logs exibindo todos os filtros ativos
     @Override
     public String toString() {
         return "FreteConsultaFiltro{" +

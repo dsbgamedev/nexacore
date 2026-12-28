@@ -136,10 +136,25 @@ public class AuditoriaServlet extends HttpServlet {
                 boolean removido = dao.excluir(id);
                 
                 if (removido) {
+                    HttpSession session = request.getSession(false);
+                    Usuario admin = (session != null) ? (Usuario) session.getAttribute("usuarioLogado") : null;
+
+                    Auditoria audit = new Auditoria();
+                    audit.setUsuarioId(admin != null ? Long.valueOf(admin.getId()) : null);
+                    audit.setUsuarioNome(admin != null ? admin.getUsername() : "SUPER_ADMIN");
+                    audit.setModulo("auditoria");
+                    audit.setAcao("EXCLUIR");
+                    audit.setEntidade("auditoria");
+                    audit.setRegistroId(id);
+                    audit.setDescricao("Registro de auditoria ID " + id + " excluído.");
+                    audit.setIpOrigem(request.getRemoteAddr());
+                    audit.setSucesso(true);
+                    AuditoriaDAO.registrar(audit);
+
                     response.setStatus(HttpServletResponse.SC_OK);
                     response.getWriter().write("{\"sucesso\": true}");
                 } else {
-                    response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Registro não encontrado para exclusão.");
+                    response.sendError(HttpServletResponse.SC_NOT_FOUND, "Registro não encontrado para exclusão.");
                 }
             } catch (NumberFormatException e) {
                 response.sendError(HttpServletResponse.SC_BAD_REQUEST, "ID inválido.");

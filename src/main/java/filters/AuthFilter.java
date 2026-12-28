@@ -99,7 +99,7 @@ public class AuthFilter implements Filter {
         PROTECTED_RESOURCES_MODULES.put("/api/filiais/", "filiais");
         
         // 2. equipamentos
-        PROTECTED_RESOURCES_MODULES.put("/WEB-INF/jsp/cadastro-equipamento.jsp/", "equipamentos");
+        PROTECTED_RESOURCES_MODULES.put("/WEB-INF/jsp/cadastro-equipamento.jsp", "equipamentos");
         PROTECTED_RESOURCES_MODULES.put("/WEB-INF/jsp/consulta-equipamento.jsp", "equipamentos");
         PROTECTED_RESOURCES_MODULES.put("/EquipamentosServlet", "equipamentos");
         PROTECTED_RESOURCES_MODULES.put("/CadastrarEquipamentoServlet", "equipamentos");
@@ -203,13 +203,15 @@ public class AuthFilter implements Filter {
         PROTECTED_RESOURCES_MODULES.put("/api/sessoes", "usuarios");
         PROTECTED_RESOURCES_MODULES.put("/api/sessoes/", "usuarios");
         
-     // 16. fretes (Mapeamento unificado e abrangente para evitar bloqueios)
+        // 16. fretes (Mapeamento unificado e abrangente para evitar bloqueios)
         PROTECTED_RESOURCES_MODULES.put("/WEB-INF/jsp/lancar-frete.jsp", "frete");
         PROTECTED_RESOURCES_MODULES.put("/WEB-INF/jsp/consulta-frete.jsp", "frete");
+        PROTECTED_RESOURCES_MODULES.put("/FreteServlet", "frete");
+        PROTECTED_RESOURCES_MODULES.put("/ExportFreteServlet", "frete");
         PROTECTED_RESOURCES_MODULES.put("/ConsultaFreteServlet", "frete");
-        PROTECTED_RESOURCES_MODULES.put("/LancarFreteServlet", "frete"); 
-        PROTECTED_RESOURCES_MODULES.put("/ListarFretesServlet", "frete"); // <--- ADICIONADO AQUI PARA COBRIR O SERVLET REAL
-        PROTECTED_RESOURCES_MODULES.put("/ListarTransportadorasServlet", "frete"); // <--- ADICIONADO PARA O AUTOCOMPLETE
+        PROTECTED_RESOURCES_MODULES.put("/LancarFreteServlet", "frete");
+        PROTECTED_RESOURCES_MODULES.put("/ListarFretesServlet", "frete");
+        PROTECTED_RESOURCES_MODULES.put("/ListarTransportadorasServlet", "frete");
         PROTECTED_RESOURCES_MODULES.put("/api/fretes", "frete");
         PROTECTED_RESOURCES_MODULES.put("/api/fretes/", "frete");
         
@@ -227,7 +229,7 @@ public class AuthFilter implements Filter {
         PROTECTED_RESOURCES_MODULES.put("/api/resumo-recebimento/", "resumo_recebimento");
 
         // 19. controle_garantias (id 32)
-        PROTECTED_RESOURCES_MODULES.put("/WEB-INF/jsp/garantia.jsp", "controle_garantias");
+        PROTECTED_RESOURCES_MODULES.put("/WEB-INF/jsp/controle-garantias.jsp", "controle_garantias");
         PROTECTED_RESOURCES_MODULES.put("/WEB-INF/jsp/dashboard-garantias.jsp", "controle_garantias");
         PROTECTED_RESOURCES_MODULES.put("/GarantiaServlet", "controle_garantias");
         PROTECTED_RESOURCES_MODULES.put("/DashboardGarantiaServlet", "controle_garantias");
@@ -284,25 +286,6 @@ public class AuthFilter implements Filter {
             chain.doFilter(request, response);
             return;
         }
-        
-        // --- NOVO: Regra para Modo de Manutenção ---
-        boolean isMaintenanceMode = isMaintenanceMode(httpRequest);
-        boolean isBackupUser = false;
-        
-        if (loggedIn) {
-            if (session != null) {
-                String backupUserId = (String) session.getAttribute("backupUserId");
-                if (backupUserId != null && String.valueOf(usuarioLogadoObj.getId()).equals(backupUserId)) {
-                    isBackupUser = true;
-                }
-            }
-        }
-
-        if (isMaintenanceMode && !isBackupUser) {
-            httpResponse.sendRedirect(contextPath + "/maintenance.jsp");
-            return;
-        }
-        // --- FIM DA NOVA REGRA ---
 
         // Regra 2: Bloquear acesso direto a login.jsp
         if (path.equals("/login.jsp") && request.getAttribute("forwardedFromLoginServlet") == null) {
@@ -401,32 +384,50 @@ public class AuthFilter implements Filter {
         chain.doFilter(request, response);
     }
 
-    private void sendAccessDeniedResponse(HttpServletRequest httpRequest, HttpServletResponse httpResponse, boolean isAjaxRequest, String contextPath, String message) throws IOException {
-    	// COLOQUE ESTE PRINT AQUI:
-            System.err.println(">>> ALERTA DO AUTHFILTER: ACESSO NEGADO PARA A ROTA: " + httpRequest.getRequestURI() + " | MOTIVO: " + message);
-    	if (isAjaxRequest) {
-            httpResponse.setStatus(HttpServletResponse.SC_FORBIDDEN);
-            httpResponse.setContentType("application/json");
-            httpResponse.setCharacterEncoding("UTF-8");
-            httpResponse.getWriter().write("{\"error\":\"" + message + "\"}");
-        } else {
-            HttpSession session = httpRequest.getSession(false);
-            if (session != null) {
-                session.setAttribute("toastMessage", message);
-            }
-            httpResponse.sendRedirect(contextPath + "/menu.jsp");
-        }
-    }
+    private void sendAccessDeniedResponse(HttpServletRequest httpRequest, HttpServletResponse httpResponse,
+            boolean isAjaxRequest, String contextPath, String message) throws IOException {
+System.err.println(">>> ALERTA DO AUTHFILTER: ACESSO NEGADO PARA A ROTA: " + httpRequest.getRequestURI() + " | MOTIVO: " + message);
 
-    private boolean isMaintenanceMode(HttpServletRequest request) {
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(request.getServletContext().getResourceAsStream("/WEB-INF/classes/maintenance_mode.txt")))) {
-            String status = reader.readLine();
-            return "true".equalsIgnoreCase(status.trim());
-        } catch (Exception e) {
-            System.err.println("Erro ao ler o arquivo de modo de manutenção no filtro: " + e.getMessage());
-            return false;
-        }
-    }
+HttpSession session = httpRequest.getSession(false);
+Usuario usuario = (session != null) ? (Usuario) session.getAttribute("usuarioLogado") : null;
+String path = httpRequest.getRequestURI().substring(contextPath.length());
+if (!path.startsWith("/")) {
+path = "/" + path;
+}
+String modulo = PROTECTED_RESOURCES_MODULES.getOrDefault(path, "seguranca");
+
+try {
+new util.AuditoriaService().registrarAcessoNegado(
+usuario,
+modulo,
+path,
+message,
+obterIpCliente(httpRequest)
+);
+} catch (Exception e) {
+System.err.println("Erro ao registrar auditoria de acesso negado no AuthFilter: " + e.getMessage());
+}
+
+if (isAjaxRequest) {
+httpResponse.setStatus(HttpServletResponse.SC_FORBIDDEN);
+httpResponse.setContentType("application/json");
+httpResponse.setCharacterEncoding("UTF-8");
+httpResponse.getWriter().write("{\"error\":\"" + message + "\"}");
+} else {
+if (session != null) {
+session.setAttribute("toastMessage", message);
+}
+httpResponse.sendRedirect(contextPath + "/menu.jsp");
+}
+}
+
+private String obterIpCliente(HttpServletRequest request) {
+String forwarded = request.getHeader("X-Forwarded-For");
+if (forwarded != null && !forwarded.isBlank()) {
+return forwarded.split(",")[0].trim();
+}
+return request.getRemoteAddr();
+}
     
     @Override
     public void destroy() {

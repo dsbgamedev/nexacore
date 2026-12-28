@@ -4,41 +4,52 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Date;
 
+/**
+ * Entidade de domínio que representa um lançamento de frete na tabela {@code frete}.
+ * Carrega os dados principais usados pelo CRUD/JSON, o nome resolvido da transportadora
+ * para exibição e auditoria, a filial de origem e campos auxiliares para formatação JSTL.
+ */
 public class Frete {
     
+	// Identificador primário do registro
     private Integer id; 
-       
+    
+    // Data e hora do lançamento no padrão Java 8+ (usados em DAOs e serialização Gson)
     private LocalDate dataLancamento;
     private LocalTime horaLancamento;
- // --- CAMPOS AUXILIARES PARA USO EXCLUSIVO DO JSP (JSTL) ---
-    // Estes campos serão preenchidos no Servlet com java.util.Date, 
-    // permitindo o uso do <fmt:formatDate> sem erro de conversão.
+   
+    // Campos auxiliares em java.util.Date para compatibilidade com <fmt:formatDate> em JSP
     private Date dataLancamentoJsp;
     private Date horaLancamentoJsp;
+    
+    // Chave estrangeira obrigatória da transportadora e número da nota fiscal
     private int idTransportadora; // FK - Obrigatória
     private String notaFiscal;
-    // CORREÇÃO: volume mudou para Integer (Wrapper) para ser opcional/aceitar null
-    private Integer volume; 
     
+    // Wrappers numéricos para permitir null em campos opcionais vindos do banco/JSON
+    private Integer volume; 
     private Double pesoLiquido; 
     private Double valorNf;     
     private String observacao;
     
+    // Origem (empresa/unidade) e destino (cliente) do frete
     private String nomeEmpresa; 
     private String nomeCliente;
     private Double valorFrete;      
    
+    // Campo derivado de JOIN/consulta para exibição e snapshots de auditoria
     private String nomeTransportadora; 
     
- // --- ADICIONE ESTE CAMPO AQUI ---
+    // Filial/unidade vinculada ao lançamento (ex.: Filial 6 ou Matriz 7)
     private Integer idFilial;
     
- // --- NOVO CAMPO PARA A PORCENTAGEM ---
+    // Percentual aplicado no cálculo do frete (ex.: regra de 2% na Matriz)
     private Double porcentagemFrete;
     
     public Frete() {
     }
     
+    // Construtor completo com os campos persistidos e de regra de filial
     public Frete(Integer id, LocalDate dataLancamento, LocalTime horaLancamento, int idTransportadora,
                  String notaFiscal, Integer volume, Double pesoLiquido, Double valorNf, String observacao, // Volume alterado aqui
                  String nomeEmpresa, String nomeCliente, Double valorFrete, Integer idFilial, Double porcentagemFrete) { 
@@ -68,37 +79,18 @@ public class Frete {
 	public void setDataLancamento(LocalDate dataLancamento) { this.dataLancamento = dataLancamento; }
 	
 	 // --- GETTERS & SETTERS PARA OS NOVOS CAMPOS JSP ---
-	public Integer getIdFilial() {
-        return idFilial;
-    }
-
-    public void setIdFilial(Integer idFilial) {
-        this.idFilial = idFilial;
-    }
+	public Integer getIdFilial() { return idFilial; }
+    public void setIdFilial(Integer idFilial) { this.idFilial = idFilial; }
     
-    public Date getDataLancamentoJsp() {
-        return dataLancamentoJsp;
-    }
+    // Auxiliares exclusivos para formatação JSTL no JSP
+    public Date getDataLancamentoJsp() { return dataLancamentoJsp; }
+    public void setDataLancamentoJsp(Date dataLancamentoJsp) { this.dataLancamentoJsp = dataLancamentoJsp; }
 
-    public void setDataLancamentoJsp(Date dataLancamentoJsp) {
-        this.dataLancamentoJsp = dataLancamentoJsp;
-    }
-
-    public Date getHoraLancamentoJsp() {
-        return horaLancamentoJsp;
-    }
-
-    public void setHoraLancamentoJsp(Date horaLancamentoJsp) {
-        this.horaLancamentoJsp = horaLancamentoJsp;
-    }
+    public Date getHoraLancamentoJsp() { return horaLancamentoJsp; }
+    public void setHoraLancamentoJsp(Date horaLancamentoJsp) { this.horaLancamentoJsp = horaLancamentoJsp; }
     
-    public Double getPorcentagemFrete() {
-        return porcentagemFrete;
-    }
-
-    public void setPorcentagemFrete(Double porcentagemFrete) {
-        this.porcentagemFrete = porcentagemFrete;
-    }
+    public Double getPorcentagemFrete() { return porcentagemFrete; }
+    public void setPorcentagemFrete(Double porcentagemFrete) { this.porcentagemFrete = porcentagemFrete; }
 	
 	public LocalTime getHoraLancamento() { return horaLancamento; }
 	public void setHoraLancamento(LocalTime horaLancamento) { this.horaLancamento = horaLancamento; }
@@ -134,6 +126,7 @@ public class Frete {
     public String getNomeTransportadora() { return nomeTransportadora; }
     public void setNomeTransportadora(String nomeTransportadora) { this.nomeTransportadora = nomeTransportadora; }
 
+    // Representação textual usada em logs e rastreamento de objetos
 	@Override
 	public String toString() {
 		return "Frete [id=" + id + ", idFilial=" + idFilial +", dataLancamento=" + dataLancamento + ", horaLancamento=" + horaLancamento

@@ -9,7 +9,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const statusMensagem = document.getElementById('statusMensagem');
     const paginacaoContainer = document.getElementById('paginacaoContainer');
 	const contextPath = document.body.dataset.appContextPath || document.body.dataset.contextPath || '';
-	const urlConsulta = contextPath + '/ConsultaFreteServlet';
+	const urlConsulta = contextPath + '/FreteServlet?acao=consultar';
 
     // Inputs Ocultos de Paginação e Ordenação (CRÍTICOS)
     const colunaOrdenacaoInput = document.getElementById('colunaOrdenacao');
@@ -336,7 +336,7 @@ document.addEventListener('DOMContentLoaded', function() {
 	                const campoPesquisa = document.getElementById('campoPesquisa')?.value || 'todos';
 	                const termoPesquisa = document.getElementById('termoPesquisa')?.value || '';
 
-	                const url = `${contextPath}/ExportFreteServlet?format=${formato}` +
+	                const url = `${contextPath}/FreteServlet?acao=exportar&format=${formato}` +
 	                            `&dataInicio=${encodeURIComponent(dataInicioStr)}` +
 	                            `&dataFim=${encodeURIComponent(dataFimStr)}` +
 	                            `&transportadoraId=${encodeURIComponent(transportadoraId)}` +
